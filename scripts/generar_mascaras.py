@@ -811,8 +811,8 @@ def afinar_jobs(z, rgb):
     z[cambiable & ~voto & (z == MANIQUI)] = CUELLO
     vivo = np.zeros(z.shape, bool); vivo[195:390, 365:455] = True
     # Lo rojo puro del vivo (también su punta derecha, marcada como interior) es vivo; el halo rosado, tela
-    z[vivo & (rg >= 80) & (c[..., 0] > 120) & np.isin(z, (CUELLO, CUERPO, INTERIOR))] = DETALLES
-    halo = vivo & (z == DETALLES) & (rg < 80)
+    z[vivo & (rg >= 60) & (c[..., 0] > 120) & np.isin(z, (CUELLO, CUERPO, INTERIOR))] = DETALLES
+    halo = vivo & (z == DETALLES) & (rg < 60)
     if halo.any():
         pintada = np.isin(z, (CUELLO, CUERPO, MANGAS, INTERIOR))
         _, (iy, ix) = ndi.distance_transform_edt(~pintada, return_indices=True)
@@ -842,6 +842,106 @@ def limpiar_islas(z, maximo=20):
         vecinas = z[y0:y1, x0:x1][borde]
         if vecinas.size and np.isin(vecinas, tela).all():
             z[y0:y1, x0:x1][isla] = np.bincount(vecinas).argmax()
+    return z
+
+
+def afinar_fronteras(z, rgb, ancho=3):
+    """Flecos de tela vieja en la frontera con el maniquí y con las piezas conservadas (puntos blancos junto al cuello
+    de piedra de Dualp, grises en Jobs y Rectum, rosados en Ardey, escalones al filo de cuellos y tapetas). En la franja
+    de `ancho` px a cada lado de la frontera, cada píxel va con el tono que tiene más cerca en su entorno: la tela vieja
+    local (media 9×9 de la tela) o la pieza local (media 9×9 de esa pieza). Con el maniquí, además, voto de mayoría
+    7×7 para que el borde siga la curva del cuello y no quede dentado. Donde tela y pieza tienen el mismo tono (cuello
+    negro sobre cuerpo negro) no se toca: ahí el color no los separa."""
+    c = np.asarray(rgb, np.float32)[..., :3]
+    z = z.copy()
+    tela_zonas = (CUELLO, CUERPO, MANGAS, INTERIOR)
+
+    def media_local(m, lado=9):
+        peso = ndi.uniform_filter(m.astype(np.float32), lado)
+        return np.stack([ndi.uniform_filter(c[..., k] * m, lado) for k in range(3)], -1) / np.maximum(peso, 1e-3)[..., None], peso
+
+    # Junto al maniquí, piezas pequeñas de detalle o logo (piedra en sombra bajo la barbilla, la franja rosada que
+    # bordea el cuello de Ardey) van con el tono local más cercano: piedra → maniquí, tela → se pinta. Como logo, la
+    # piedra en sombra se recomponía y se oscurecía como una mancha gris
+    maniqui = z == MANIQUI
+    if maniqui.any():
+        tela = np.isin(z, tela_zonas)
+        # Ventana amplia: junto a la barbilla el núcleo de piedra queda a más de 4 px
+        M, pm = media_local(maniqui & ~ndi.binary_dilation(~maniqui, iterations=3), 21)
+        F, pf = media_local(tela & ~ndi.binary_dilation(~tela, iterations=3), 21)
+        junto = ndi.binary_dilation(maniqui, iterations=3)
+        for pieza in (DETALLES, LOGOS):
+            lab, k = ndi.label(z == pieza, np.ones((3, 3)))
+            for i, sl in enumerate(ndi.find_objects(lab), start=1):
+                m = lab[sl] == i
+                if m.sum() > 400 or not junto[sl][m].any():
+                    continue
+                ys, xs = np.nonzero(m)
+                ys = ys + sl[0].start; xs = xs + sl[1].start
+                ok = (pm[ys, xs] > 0.02) & (pf[ys, xs] > 0.02)
+                piedra = np.linalg.norm(c[ys, xs] - M[ys, xs], axis=1) < np.linalg.norm(c[ys, xs] - F[ys, xs], axis=1)
+                z[ys[ok & piedra], xs[ok & piedra]] = MANIQUI
+                resto = ok & ~piedra
+                if resto.any():
+                    _, (iy, ix) = ndi.distance_transform_edt(~np.isin(z, tela_zonas), return_indices=True)
+                    z[ys[resto], xs[resto]] = z[iy[ys[resto], xs[resto]], ix[ys[resto], xs[resto]]]
+
+    # Tiras finas de detalle (sin núcleo de 1 px tras erosionar) con el tono de la tela vieja junto a ellas: son tela
+    # que quedó sin marcar (las costuras oscuras a lo largo de la tapeta de Clintec) y se veían como rayas del color viejo
+    tela = np.isin(z, tela_zonas)
+    if tela.any():
+        F, pf = media_local(tela, 21)
+        lab, k = ndi.label(z == DETALLES, np.ones((3, 3)))
+        for i, sl in enumerate(ndi.find_objects(lab), start=1):
+            m = lab[sl] == i
+            if ndi.binary_erosion(m, iterations=2).any() or not ndi.binary_dilation(tela[sl] & ~m).any():
+                continue
+            ys, xs = np.nonzero(m)
+            ys = ys + sl[0].start; xs = xs + sl[1].start
+            if pf[ys, xs].min() < 0.02:
+                continue
+            if np.linalg.norm(np.median(c[ys, xs], 0) - np.median(F[ys, xs], 0)) < 40:
+                _, (iy, ix) = ndi.distance_transform_edt(~tela, return_indices=True)
+                z[ys, xs] = z[iy[ys, xs], ix[ys, xs]]
+
+    for pieza in (MANIQUI, DETALLES):
+        tela = np.isin(z, tela_zonas)
+        es_pieza = z == pieza
+        if not tela.any() or not es_pieza.any():
+            continue
+        franja = (ndi.binary_dilation(tela, iterations=ancho) & es_pieza) | (ndi.binary_dilation(es_pieza, iterations=ancho) & tela)
+        F, pf = media_local(tela & ~franja)
+        K, pk = media_local(es_pieza & ~franja)
+        valido = franja & (pf > 0.05) & (pk > 0.05) & (np.linalg.norm(F - K, axis=2) > 40)
+        d_tela = np.linalg.norm(c - F, axis=2)
+        d_pieza = np.linalg.norm(c - K, axis=2)
+        _, (iy, ix) = ndi.distance_transform_edt(~tela, return_indices=True)
+        a_tela = valido & es_pieza & (d_tela < d_pieza)
+        z[a_tela] = z[iy[a_tela], ix[a_tela]]
+        if pieza == MANIQUI:
+            # Solo el maniquí recupera píxeles: un detalle fino (vivo de 2 px) no debe crecer sobre la tela
+            a_pieza = valido & tela & (d_pieza < d_tela)
+            z[a_pieza] = MANIQUI
+        z = suavizar_borde(z, pieza, franja, tela_zonas)
+    return z
+
+
+def suavizar_borde(z, pieza, franja, tela_zonas, lado=9, pasadas=2):
+    """Voto de mayoría en la franja del borde: los salientes de `pieza` sobre la tela pasan a tela (escalones
+    (borde de piedra dentado, filo en escalera de un cuello negro sobre cuerpo negro, donde el color no separa). Solo
+    piezas grandes (≥ 500 px): un vivo o un detalle fino no debe borrarse."""
+    lab, k = ndi.label(z == pieza, np.ones((3, 3)))
+    if not k:
+        return z
+    grandes = np.isin(lab, 1 + np.flatnonzero(ndi.sum(lab > 0, lab, range(1, k + 1)) >= 500))
+    banda = ndi.binary_dilation(franja, iterations=2) & (grandes | np.isin(z, tela_zonas))
+    for _ in range(pasadas):
+        # Solo se recortan salientes de la pieza: hacerla crecer convertía tela (blanca en Dualp) en «piedra» conservada
+        voto = ndi.uniform_filter((z == pieza).astype(np.float32), size=lado) > 0.5
+        tela = np.isin(z, tela_zonas)
+        _, (iy, ix) = ndi.distance_transform_edt(~tela, return_indices=True)
+        vuelve = banda & ~voto & (z == pieza)
+        z[vuelve] = z[iy[vuelve], ix[vuelve]]
     return z
 
 
@@ -1060,9 +1160,9 @@ if __name__ == '__main__':
             z = afinar_mariner(z, rgb)
         z = marcar_logos(n, marcar_botones(n, alisar_tapeta(n, marcar_vivos(n, z, rgb), rgb)), rgb)
         z = limpiar_motas_logo(marcar_trazos(n, z, rgb), rgb)
+        z = limpiar_islas(afinar_fronteras(z, rgb))
         if n == 'jobs':
-            z = afinar_jobs(z, rgb)
-        z = limpiar_islas(z)
+            z = limpiar_islas(afinar_jobs(z, rgb))  # al final: la limpieza general tomaba la punta del vivo por tela
         print(n, 'manchas rellenadas (px):', rellenados)
         Image.fromarray(z * PASO, 'L').save(f'{OUT}/mascaras/{n}.png', optimize=True)
         rec = Image.open(f'{P}/polos-recorte/{n}.png').convert('RGBA')

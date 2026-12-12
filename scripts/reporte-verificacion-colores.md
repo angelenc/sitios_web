@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-12. Corrida con Playwright (Chromium) sobre la app real (`ng serve`), con el mismo código que pinta la página (`window.verificarColores.verificarPixeles()`).
 
-**Resultado: 3059 comprobaciones, 0 fallas.**
+**Resultado: 3084 comprobaciones, 0 fallas.**
 
 ## Qué se verifica
 
@@ -46,3 +46,4 @@ Además: transiciones de color en la página (558/558 correctas), pruebas de pun
 - **Jobs:** el borde del maniquí era una recta que dejaba cuello sin pintar y piedra pintada; ahora sigue la curva real. La punta del vivo rojo ya no arrastra halo gris ni puntos.
 - **Ardey (logo izquierdo «Center Toluca»):** el texto bordado fino se lleva a su color puro, con más cuerpo y contraste de texto pequeño: se lee en todos los colores.
 - **Todas:** se eliminaron las islas de color viejo (Clintec, Rectum, Activ, Olimpia, Trimen, Payis, Subem, Mariner) y los píxeles de tela sin pintar en las fronteras con piezas del mismo tono (Trimen, Comand, Uros, Just).
+- **Cuellos (todas):** el borde contra el cuello de piedra del maniquí y contra cuellos y tapetas de otro color sigue la forma real, sin flecos de la tela vieja ni escalones (Dualp, Jobs, Rectum, Ardey, Storm, Clintec, Subem, Stuk). La piedra en sombra bajo la barbilla ya no se oscurece como mancha.

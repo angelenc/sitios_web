@@ -679,7 +679,8 @@ function mezclarFronteras(luz: Luz, px: Uint8ClampedArray, pintada: (z: number) 
   const { foto, zona, ancho, alto } = luz;
   const n = ancho * alto;
   // 0 fuera, 1 tela pintada, 2 pieza conservada de un solo tono (franja, puño, cuello de otro color). Logos (5) y
-  // maniquí (7) quedan fuera: varios colores o textura de piedra no dan un tono medio fiable y la mezcla los ensuciaba
+  // maniquí (7) quedan fuera: los logos tienen su propia recomposición y en la piedra la mezcla dejaba rayas pálidas
+  // (su borde ya lo define el mapa)
   const clase = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const z = zona[i];
