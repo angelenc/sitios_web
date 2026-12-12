@@ -165,3 +165,19 @@
   font-size: 0.82rem;
   color: var(--tinta-3);
 }
+
+/* El catálogo sube y se aclara mientras las cortinas de la bienvenida se abren */
+main.entrando {
+  animation: catalogo-entra 1.2s var(--ease) both;
+}
+@keyframes catalogo-entra {
+  from {
+    opacity: 0.4;
+    transform: translateY(48px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main.entrando {
+    animation: none;
+  }
+}

@@ -1,6 +1,6 @@
 <a class="saltar" href="#principal">Saltar al contenido</a>
 
-<header class="cabecera">
+<header class="cabecera" [attr.inert]="bienvenida() ? '' : null">
   <a routerLink="/" class="marca" aria-label="Uni +, ir al inicio">
     <span class="marca-nombre">Uni +</span>
     <span class="marca-sub">camisería</span>
@@ -15,11 +15,11 @@
   </div>
 </header>
 
-<main id="principal">
+<main id="principal" [class.entrando]="entrando()" [attr.inert]="bienvenida() ? '' : null">
   <router-outlet />
 </main>
 
-<footer class="pie">
+<footer class="pie" [attr.inert]="bienvenida() ? '' : null">
   <div class="pie-marca">
     <span class="marca-nombre">Uni +</span>
     <p>Playeras polo en piqué y dry fit, con un bordado incluido. Elige el modelo, prueba sus colores y cotiza.</p>
@@ -47,3 +47,7 @@
     <span>Cada cotización envía copia al equipo de servicio.</span>
   </p>
 </footer>
+
+@if (bienvenida()) {
+  <app-bienvenida (entrando)="entrando.set(true)" (cerrada)="cerrarBienvenida()" />
+}

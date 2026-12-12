@@ -1,9 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { BienvenidaComponent } from './components/bienvenida/bienvenida.component';
+
+const CLAVE_BIENVENIDA = 'uni-bienvenida';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BienvenidaComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {
@@ -13,6 +16,16 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   },
 })
 export class App {
+  /** La bienvenida sale una vez por sesión y solo al entrar por la portada (no al abrir una prenda directa). */
+  /** Verdadero mientras las cortinas suben: el catálogo se asienta a la vez. */
+  readonly entrando = signal(false);
+  readonly bienvenida = signal(location.pathname === '/' && !sessionStorage.getItem(CLAVE_BIENVENIDA));
+
+  cerrarBienvenida(): void {
+    sessionStorage.setItem(CLAVE_BIENVENIDA, '1');
+    this.bienvenida.set(false);
+  }
+
   bloquearImagen(evento: Event): void {
     if (evento.target instanceof HTMLImageElement) evento.preventDefault();
   }

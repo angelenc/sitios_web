@@ -13,6 +13,9 @@ async function llenarCotizacion(page: Page, nombre: string) {
   await page.getByLabel('Dirección de envío').fill('Calle Falsa 123, Col. Centro');
 }
 
+// La bienvenida tapa la portada: las pruebas parten ya dentro del catálogo
+test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('uni-bienvenida', '1')));
+
 test.describe('Catálogo', () => {
   test('muestra las 17 playeras polo con el color inicial', async ({ page }) => {
     await page.goto('/');
