@@ -185,8 +185,14 @@ import { reducirMovimiento } from '../../utils/movimiento';
       </div>
 
       @if (resultados().length > 0) {
+        @for (g of grupos(); track g.genero) {
+        <div class="grupo-genero" [attr.aria-labelledby]="'grupo-' + g.genero">
+          <header class="grupo-cabecera">
+            <h2 [id]="'grupo-' + g.genero">Playeras de {{ g.genero.toLowerCase() }}</h2>
+            <span class="conteo">{{ g.prendas.length }} {{ g.prendas.length === 1 ? 'modelo' : 'modelos' }}</span>
+          </header>
         <div class="rejilla">
-          @for (p of resultados(); track p.slug; let i = $index) {
+          @for (p of g.prendas; track p.slug; let i = $index) {
             <article class="tarjeta" [style.--i]="i">
               <a
                 class="vista"
@@ -220,7 +226,7 @@ import { reducirMovimiento } from '../../utils/movimiento';
 
               <div class="info">
                 <p class="ficha">N.º {{ (i + 1).toString().padStart(2, '0') }} · Polo de {{ p.genero.toLowerCase() }}</p>
-                <h2>{{ p.nombre }}</h2>
+                <h3>{{ p.nombre }}</h3>
                 <p class="material">{{ p.material }}</p>
 
                 <div class="colores" role="group" [attr.aria-label]="'Colores de ' + p.nombre">
@@ -259,6 +265,8 @@ import { reducirMovimiento } from '../../utils/movimiento';
             </article>
           }
         </div>
+        </div>
+        }
       } @else {
         <div class="vacio">
           <p>No encontramos prendas para “{{ texto() }}”.</p>
@@ -1194,18 +1202,38 @@ import { reducirMovimiento } from '../../utils/movimiento';
       gap: 0.4rem;
       min-height: 8.5rem;
     }
-    h2 {
+    .tarjeta h3 {
       font-size: 1.7rem;
       line-height: 1.05;
       margin: 0;
     }
+
+    /* Bloques Hombre / Mujer */
+    .grupo-genero {
+      margin-top: 2.5rem;
+    }
+    .grupo-genero + .grupo-genero {
+      margin-top: clamp(3rem, 6vw, 5rem);
+    }
+    .grupo-cabecera {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--linea);
+    }
+    .grupo-cabecera h2 {
+      font-size: clamp(2rem, 3.6vw, 3rem);
+    }
     /* El nombre recibe una flecha que entra deslizando al pasar el cursor */
-    .tarjeta h2 {
+    .tarjeta h3 {
       display: flex;
       align-items: baseline;
       gap: 0.4rem;
     }
-    .tarjeta h2::after {
+    .tarjeta h3::after {
       content: '→';
       font-family: var(--sans);
       font-size: 0.7em;
@@ -1217,7 +1245,7 @@ import { reducirMovimiento } from '../../utils/movimiento';
         transform 0.3s var(--ease);
     }
     @media (hover: hover) and (pointer: fine) {
-      .tarjeta:hover h2::after {
+      .tarjeta:hover h3::after {
         opacity: 1;
         transform: none;
       }
@@ -1356,6 +1384,12 @@ export class CatalogoPage {
   protected readonly texto = signal('');
   protected readonly categoria = signal('Todas');
   protected readonly resultados = computed(() => this.catalogo.buscar(this.texto(), this.categoria()));
+  /** Resultados separados por corte: primero hombre, luego mujer (solo los grupos con prendas). */
+  protected readonly grupos = computed(() =>
+    (['Hombre', 'Mujer'] as const)
+      .map((genero) => ({ genero, prendas: this.resultados().filter((p) => p.genero === genero) }))
+      .filter((g) => g.prendas.length),
+  );
   /** Mantiene cada selección ligada a su propia tarjeta. */
   private readonly variantes = signal<ReadonlyMap<string, ColorProducto>>(new Map());
 
