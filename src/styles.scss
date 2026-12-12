@@ -1,0 +1,258 @@
+:root {
+  --papel: #f3efe8;
+  --papel-2: #e8e2d8;
+  /* Losa cálida donde se apoya cada prenda, como en las tiendas de camisería */
+  --losa: #ebe5db;
+  --losa-2: #e2dace;
+  --tarjeta: #faf7f2;
+  --tinta: #161411;
+  --tinta-2: #4a4339;
+  --tinta-3: #6f665a;
+  --linea: rgb(22 20 17 / 0.11);
+  --acento: #c2502a;
+  --acento-ink: #fff8f1;
+  --bosque: #1b1915;
+  --neon: #e9b79d;
+  --radio: 18px;
+  /* Curvas de Emil Kowalski: ease-out fuerte para entradas, ease-in-out para lo que se mueve en pantalla */
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --sombra-tarjeta: 0 1px 0 rgb(22 20 17 / 0.04), 0 18px 40px -24px rgb(22 20 17 / 0.28);
+  --sans: 'Geist', system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --serif: 'Instrument Serif', Georgia, serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 400 16px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Grano sutil sobre todo el fondo: da textura de papel sin imágenes */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  margin: 0;
+}
+
+/* Acento cálido sobre fondo oscuro (antes brillo neón): limpio, sin parpadeo */
+.neon {
+  color: var(--neon);
+}
+
+p {
+  margin: 0;
+}
+
+/* Las fotos de las camisas no se arrastran, seleccionan ni guardan desde la página */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea {
+  width: 100%;
+  max-width: 100%;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  background: #fbf8f2;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+
+  &:focus {
+    outline: none;
+    border-color: var(--acento);
+    box-shadow: 0 0 0 4px rgb(196 83 45 / 0.15);
+  }
+}
+
+input[type='radio'] {
+  width: auto;
+}
+
+.campo {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--tinta-2);
+}
+
+.buscador {
+  display: block;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.95rem 1.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease),
+    background 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+}
+
+.boton.principal {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--tinta);
+  color: var(--papel);
+
+  /* Relleno que entra desde la izquierda al pasar el cursor */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--acento);
+    transform: translateX(-101%);
+    transition: transform 0.45s var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled)::before {
+      transform: none;
+    }
+  }
+}
+
+.boton.secundario {
+  background: transparent;
+  border-color: var(--linea);
+  color: var(--tinta);
+
+  &:hover {
+    border-color: var(--tinta);
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea {
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.reveal {
+  animation: subir 0.9s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Transiciones entre páginas (View Transitions API): la página sale hacia arriba y la nueva entra desde abajo.
+   La prenda tiene view-transition-name propio, así que vuela de la tarjeta al escenario. */
+::view-transition-old(root) {
+  animation: 0.18s ease-out both salir-pagina;
+}
+::view-transition-new(root) {
+  animation: 0.32s var(--ease) both entrar-pagina;
+}
+::view-transition-group(*) {
+  animation-duration: 0.4s;
+  animation-timing-function: var(--ease);
+}
+@keyframes salir-pagina {
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+  }
+}
+@keyframes entrar-pagina {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

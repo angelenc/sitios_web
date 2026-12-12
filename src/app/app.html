@@ -1,0 +1,49 @@
+<a class="saltar" href="#principal">Saltar al contenido</a>
+
+<header class="cabecera">
+  <a routerLink="/" class="marca" aria-label="Uni +, ir al inicio">
+    <span class="marca-nombre">Uni +</span>
+    <span class="marca-sub">camisería</span>
+  </a>
+
+  <div class="cabecera-derecha">
+    <nav aria-label="Principal">
+      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Catálogo</a>
+      <a routerLink="/clientes" routerLinkActive="activo">Clientes</a>
+    </nav>
+    <a class="boton principal cotizar" routerLink="/" fragment="modelos">Cotizar</a>
+  </div>
+</header>
+
+<main id="principal">
+  <router-outlet />
+</main>
+
+<footer class="pie">
+  <div class="pie-marca">
+    <span class="marca-nombre">Uni +</span>
+    <p>Playeras polo en piqué y dry fit, con un bordado incluido. Elige el modelo, prueba sus colores y cotiza.</p>
+  </div>
+
+  <nav class="pie-columna" aria-label="Catálogo">
+    <h2>Catálogo</h2>
+    <a routerLink="/" fragment="modelos">Todos los modelos</a>
+    <a routerLink="/" fragment="materiales">Telas</a>
+  </nav>
+
+  <nav class="pie-columna" aria-label="Ayuda">
+    <h2>Ayuda</h2>
+    <a routerLink="/" fragment="como-cotizar">Cómo cotizar</a>
+    <a routerLink="/" fragment="preguntas">Preguntas frecuentes</a>
+  </nav>
+
+  <nav class="pie-columna" aria-label="Equipo">
+    <h2>Equipo</h2>
+    <a routerLink="/clientes">Clientes</a>
+  </nav>
+
+  <p class="pie-legal">
+    <span>© 2026 Uni + camisería</span>
+    <span>Cada cotización envía copia al equipo de servicio.</span>
+  </p>
+</footer>

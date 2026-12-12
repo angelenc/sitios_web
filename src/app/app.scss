@@ -1,0 +1,167 @@
+.saltar {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 200;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--papel);
+  transition: top 0.2s var(--ease);
+
+  &:focus {
+    top: 1rem;
+  }
+}
+
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem clamp(1.25rem, 5vw, 4rem);
+  background: rgb(243 238 230 / 0.78);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--linea);
+}
+
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--tinta);
+}
+.marca-nombre {
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+.marca-sub {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+@media (max-width: 520px) {
+  .marca-sub {
+    display: none;
+  }
+  .cabecera nav a {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+.cabecera nav {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--papel-2);
+}
+.cabecera nav a {
+  position: relative;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--tinta-2);
+  text-decoration: none;
+  transition:
+    background 0.3s var(--ease),
+    color 0.3s var(--ease);
+
+  &:hover {
+    color: var(--tinta);
+  }
+  &.activo {
+    background: var(--tinta);
+    color: var(--papel);
+  }
+}
+
+.cabecera-derecha {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cotizar {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+@media (max-width: 520px) {
+  .cotizar {
+    display: none; /* en móvil el catálogo ya abre con los modelos a mano */
+  }
+}
+
+.pie {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+  padding: clamp(3rem, 6vw, 4.5rem) clamp(1.25rem, 5vw, 4rem) 2rem;
+  border-top: 1px solid var(--linea);
+  background: var(--papel-2);
+  font-size: 0.9rem;
+  color: var(--tinta-2);
+}
+@media (max-width: 800px) {
+  .pie {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pie-marca {
+    grid-column: 1 / -1;
+  }
+}
+.pie-marca {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+.pie-marca p {
+  max-width: 38ch;
+}
+.pie-columna {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.pie-columna h2 {
+  margin-bottom: 0.25rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+.pie-columna a {
+  width: fit-content;
+  color: var(--tinta);
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  transition: background-size 0.3s var(--ease);
+
+  &:hover {
+    background-size: 100% 1px;
+  }
+}
+.pie-legal {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--linea);
+  font-size: 0.82rem;
+  color: var(--tinta-3);
+}
