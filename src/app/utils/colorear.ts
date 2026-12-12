@@ -787,8 +787,11 @@ function mezclarFronteras(luz: Luz, px: Uint8ClampedArray, pintada: (z: number) 
     const p = [foto[k], foto[k + 1], foto[k + 2]];
     const a = Math.min(1, Math.max(0, ((p[0] - K[0]) * d[0] + (p[1] - K[1]) * d[1] + (p[2] - K[2]) * d[2]) / dd));
     if (clase[i] === 1) {
-      // Tela pintada: su color con sombra, con la parte de pieza que tenía en la foto
-      for (let c = 0; c < 3; c++) salida[k + c] = a * px[k + c] + (1 - a) * K[c];
+      // Tela pintada: su color con sombra, con la parte de pieza que tenía en la foto. Al menos la mitad es color
+      // nuevo: si tela y pieza se parecían en la foto (tapeta blanca sobre panel blanco) la estimación daba «todo
+      // pieza» y el píxel quedaba sin pintar
+      const t = Math.max(a, 0.5);
+      for (let c = 0; c < 3; c++) salida[k + c] = t * px[k + c] + (1 - t) * K[c];
     } else {
       // Pieza conservada: se cambia solo la parte de tela que asomaba en el píxel
       for (let c = 0; c < 3; c++) salida[k + c] = p[c] + a * (P[c] - B[c]);

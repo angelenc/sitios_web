@@ -1,161 +1,48 @@
-# Verificación de manchas: 17 camisas × 6 colores
+# Auditoría de colores: 17 playeras polo × 6 colores
 
-Fecha: 2026-12-09. Corrida con Playwright (Chromium) sobre la app real (`ng serve`), con el mismo código que pinta la página.
+Fecha: 2026-12-12. Corrida con Playwright (Chromium) sobre la app real (`ng serve`), con el mismo código que pinta la página (`window.verificarColores.verificarPixeles()`).
 
-## Zonas y colores por variante
+**Resultado: 3059 comprobaciones, 0 fallas.**
 
-Cada camisa tiene un mapa de zonas (`public/polos-mascaras/<clave>.png`) y sus capas en `src/app/data/productos.data.ts`:
+## Qué se verifica
 
-- **cuello** (con tapeta), **cuerpo** (frente, costados y bajo la axila), **mangas** (con dobladillos y puños) e **interior** del cuello: toman el color elegido.
-- **detalles** (franjas, rayas, cuellos o mangas de otro tono) y **logos** (logotipos, etiquetas y botones): conservan su color. El fondo de los logos que tenía el tono de la camisa se pinta, así el logo queda limpio sobre el color nuevo.
-- Excepciones pedidas: **Just** conserva cuello y tapeta (solo cambia el panel de abajo de la diagonal); **Olimpia** conserva el interior del cuello.
+- **Silueta:** ningún píxel visible de la prenda queda fuera de una zona.
+- **Islas:** ningún pedazo de pieza conservada (≤ 20 px) queda suelto dentro de la tela que se pinta (motas del color viejo).
+- **Sin rellenar:** ningún píxel de tela que se pinta queda igual que en la foto, incluidos bordes y costuras (tolerancia 0.02 %).
+- **Colores limpios (zonas pintadas):** cada píxel tiene el tono del color elegido y no el del color anterior ni el original (cromaticidad ±0.05; máx. 0.2 % por zona). Se prueban los 7 estados (original + 6 colores) en todos los sentidos.
+- **Piezas conservadas (detalles, botones de contraste, parches):** quedan iguales a la foto (±14 por canal) y sin tela del tono base sin pintar.
+- **Tinta limpia (logos legibles):** el filo de cada logo es la mezcla tinta + tela nueva, no tinta + tela vieja (≤ 2 % de halo), y la tinta contrasta con la tela nueva (contraste WCAG ≥ 1.8 en ≥ 85 % de la tinta; el texto bordado fino se lleva a 4.5:1).
+- **Mangas:** mismo tono medio que el cuerpo.
 
-## Cómo se mide
+Además: transiciones de color en la página (558/558 correctas), pruebas de punta a punta en escritorio y móvil (32/32) y pruebas unitarias del contraste de logos (5/5).
 
-- **Pares probados:** 7 estados (foto original + Azul, Naranja, Amarillo, Verde, Rojo, Negro). Para cada color nuevo se prueban los 6 estados anteriores: 36 pares por zona y camisa, en ambos sentidos.
-- **Zonas pintadas:** un píxel es mancha si su cromaticidad (r/(r+g+b), g/(r+g+b)) se aleja más de **0.05** del color nuevo y queda más cerca del color anterior o del color original de la foto en ese píxel. Los píxeles casi negros (r+g+b < 24) no se juzgan por tono. Las mangas además deben tener el mismo tono medio que el cuerpo (diferencia ≤ 0.02).
-- **Zonas conservadas:** deben quedar iguales a la foto (±14 por canal); el contorno de logos y botones se vuelve a mezclar con el color nuevo a propósito y no cuenta. En *detalles* también cuenta como mancha la tela del tono base sin pintar: grupos de 8 px o más, fuera del filo de 2 px de la silueta (margen de luz 0.04 en telas neutras, 0.1 en telas de color).
-- **Silueta:** ningún píxel visible del recorte puede quedar fuera de una zona.
-- **Resultado OK:** ≤ 0.2 % de píxeles con mancha en la zona.
+## Resultado por camisa
 
-## Resultado por camisa y zona
+| Camisa | silueta | islas | sin rellenar | cuello | cuerpo | mangas | detalles | logos | interior | logos legibles |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Trimen | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) |
+| Versa | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) | — | — |
+| Clintec | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) | OK (25/25) |
+| Subem | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | — |
+| Activ | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) |
+| Just | OK (1/1) | OK (1/1) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | — | — | — |
+| Mariner | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) |
+| Uros | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) |
+| Olimpia | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | — | — |
+| Comand | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) | — |
+| Dualp | OK (1/1) | OK (1/1) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | — | — |
+| Rectum | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) |
+| Jobs | OK (1/1) | OK (1/1) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) |
+| Storm | OK (1/1) | OK (1/1) | OK (36/36) | — | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | OK (36/36) | — |
+| Ardey | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | — | OK (25/25) |
+| Payis | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — | OK (25/25) |
+| Stuk | OK (1/1) | OK (1/1) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | OK (25/25) | — |
 
-| Camisa | Zona | Color anterior → nuevo | Resultado | Píxeles con mancha (máx.) |
-|---|---|---|---|---|
-| Trimen | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Trimen | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Trimen | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Trimen | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Trimen | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Trimen | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Versa | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Versa | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Versa | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Versa | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Versa | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Clintec | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Clintec | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Clintec | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Clintec | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Clintec | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Clintec | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Subem | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Subem | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Subem | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Subem | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Subem | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Subem | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Activ | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Activ | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Activ | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Activ | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Activ | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Activ | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Just | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Just | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Just | cuerpo | los 36 pares | OK (36/36) | 0.003 % |
-| Just | mangas | los 36 pares | OK (36/36) | 0.010 % |
-| Just | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Mariner | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Mariner | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Mariner | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Mariner | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Mariner | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Mariner | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Uros | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Uros | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Uros | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Uros | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Uros | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Olimpia | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Olimpia | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Olimpia | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Olimpia | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Olimpia | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Olimpia | interior | los 36 pares | OK (36/36) | 0.000 % |
-| Comand | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Comand | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Comand | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Comand | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Comand | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Dualp | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Dualp | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Dualp | cuerpo | los 36 pares | OK (36/36) | 0.002 % |
-| Dualp | mangas | los 36 pares | OK (36/36) | 0.006 % |
-| Dualp | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Dualp | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Rectum | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Rectum | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Rectum | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Rectum | mangas | los 36 pares | OK (36/36) | 0.000 % |
-| Rectum | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Rectum | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Jobs | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Jobs | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Jobs | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Jobs | mangas | los 36 pares | OK (36/36) | 0.016 % |
-| Jobs | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Jobs | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Storm | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Storm | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Storm | cuerpo | los 36 pares | OK (36/36) | 0.002 % |
-| Storm | mangas | los 36 pares | OK (36/36) | 0.005 % |
-| Storm | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Ardey | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Ardey | cuello | los 36 pares | OK (36/36) | 0.018 % |
-| Ardey | cuerpo | los 36 pares | OK (36/36) | 0.000 % |
-| Ardey | mangas | los 36 pares | OK (36/36) | 0.002 % |
-| Ardey | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Ardey | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Payis | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Payis | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Payis | cuerpo | los 36 pares | OK (36/36) | 0.001 % |
-| Payis | mangas | los 36 pares | OK (36/36) | 0.006 % |
-| Payis | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Payis | logos | los 36 pares | OK (36/36) | 0.000 % |
-| Stuk | silueta | — (mapa) | OK (1/1) | 0.000 % |
-| Stuk | cuello | los 36 pares | OK (36/36) | 0.000 % |
-| Stuk | cuerpo | los 36 pares | OK (36/36) | 0.001 % |
-| Stuk | mangas | los 36 pares | OK (36/36) | 0.004 % |
-| Stuk | detalles | los 36 pares | OK (36/36) | 0.000 % |
-| Stuk | logos | los 36 pares | OK (36/36) | 0.000 % |
+«—» = la camisa no tiene esa zona (o no tiene logos sobre tela que se pinta).
 
-**Total:** 2,897 filas, 0 fallas.
+## Correcciones de esta entrega
 
-## Transiciones en la página (botones reales)
-
-Para cada camisa se recorrieron los 42 cambios entre los 7 estados con los botones de color, en todos los órdenes. En cada cambio se comprobó que la imagen visible al terminar es exactamente la variante nueva y que la capa del fundido nunca mostró una imagen a medio cargar.
-
-| Camisa | Cambios | Resultado |
-|---|---|---|
-| Trimen | 42 | OK (42/42) |
-| Versa | 42 | OK (42/42) |
-| Clintec | 42 | OK (42/42) |
-| Subem | 42 | OK (42/42) |
-| Activ | 42 | OK (42/42) |
-| Just | 42 | OK (42/42) |
-| Mariner | 42 | OK (42/42) |
-| Uros | 42 | OK (42/42) |
-| Olimpia | 42 | OK (42/42) |
-| Comand | 42 | OK (42/42) |
-| Dualp | 42 | OK (42/42) |
-| Rectum | 42 | OK (42/42) |
-| Jobs | 42 | OK (42/42) |
-| Storm | 42 | OK (42/42) |
-| Ardey | 42 | OK (42/42) |
-| Payis | 42 | OK (42/42) |
-| Stuk | 42 | OK (42/42) |
-
-**Total:** 714 transiciones, 0 fallas.
-
-## Cómo repetir la prueba
-
-1. `npx ng serve` y abre cualquier página del sitio.
-2. En la consola del navegador: `r = await verificarColores.verificarPixeles()` (tabla completa en `r.filas`; fallas en `r.fallas`; resumen en `r.resumen`).
-3. En la página de una camisa: `await verificarColores.verificarTransiciones()`.
-4. Si se cambia una foto o una regla, regenera los mapas: `python scripts/generar_mascaras.py public <carpeta-temporal>` y copia `<carpeta-temporal>/mascaras/*.png` a `public/polos-mascaras/`.
-
-## Scripts de Playwright (desde `catalogo-camisas`, con `npx ng serve --port 4201` corriendo)
-
-- `node scripts/prueba-playwright.mjs`: corre la prueba de píxeles y las 714 transiciones y guarda el resultado en `prueba-colores.json`.
-- `node scripts/barrido-playwright.mjs`: abre cada camisa, pulsa cada color y guarda una captura por variante en `capturas/` para revisarlas a ojo.
+- **Uros:** el vivo azul de la tapeta solo asoma arriba y abajo; quedaba en trozos dentados. Ahora se recompone como tinta: una línea limpia sobre el color nuevo.
+- **Jobs:** el borde del maniquí era una recta que dejaba cuello sin pintar y piedra pintada; ahora sigue la curva real. La punta del vivo rojo ya no arrastra halo gris ni puntos.
+- **Ardey (logo izquierdo «Center Toluca»):** el texto bordado fino se lleva a su color puro, con más cuerpo y contraste de texto pequeño: se lee en todos los colores.
+- **Todas:** se eliminaron las islas de color viejo (Clintec, Rectum, Activ, Olimpia, Trimen, Payis, Subem, Mariner) y los píxeles de tela sin pintar en las fronteras con piezas del mismo tono (Trimen, Comand, Uros, Just).

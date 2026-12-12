@@ -17,7 +17,7 @@
 import { PRODUCTOS } from '../data/productos.data';
 import { CapaPrenda, ColorProducto, Producto, ZONAS, Zona } from '../models/producto.model';
 import { aRgb, cargar, colorDeCapa, colorearPrenda, leerPixeles, luminancia, medirLuzDe } from './colorear';
-import { contraste, luzRelativa, tintaLegible } from './logos';
+import { GROSOR_TRAZO_FINO, contraste, luzRelativa, tintaLegible } from './logos';
 
 /** Distancia máxima de cromaticidad (r/(r+g+b), g/(r+g+b)) frente al color objetivo: absorbe compresión WebP. */
 const TOLERANCIA = 0.05;
@@ -29,12 +29,16 @@ const TOL_CONSERVADO = 14;
 const LEGIBLE = 1.8;
 /** % máximo de tinta ilegible por camisa (degradados y sombras internas del bordado bajan algunos píxeles). */
 const MAX_ILEGIBLE = 15;
+/** % máximo de tela que se pinta y quedó igual que la foto (ruido de compresión en uno o dos píxeles). */
+const MAX_SIN_RELLENAR = 0.02;
+/** Tamaño máximo (px) de un pedazo de pieza conservada para contarlo como isla suelta dentro de la tela. */
+const MAX_ISLA = 20;
 /** % máximo del filo de los logos que sigue pareciéndose a la tela vieja. */
 const MAX_HALO = 2;
 
 export interface FilaReporte {
   camisa: string;
-  zona: Zona | 'silueta' | 'logos legibles';
+  zona: Zona | 'silueta' | 'logos legibles' | 'sin rellenar' | 'islas';
   anterior: string;
   nuevo: string;
   resultado: 'OK' | 'FALLA';
@@ -172,10 +176,43 @@ export async function verificarCamisa(p: Producto): Promise<FilaReporte[]> {
   /* En telas neutras (gris, negro, blanco) el tono no separa piezas: solo la luz, con margen más fino */
   const tolLuz = dist(base, [1 / 3, 1 / 3]) < 0.02 ? 0.04 : 0.1;
 
+  /* Islas: pedacitos (≤ 20 px) de pieza conservada rodeados por completo de tela que se pinta. En la foto eran
+     tela, sombra o restos de un contorno; conservados quedan como motas del color viejo sobre el color nuevo */
+  const islas = islasConservadas(zona, ancho, alto, pintadas);
+  filas.push({
+    camisa: p.nombre, zona: 'islas', anterior: '—', nuevo: 'todos', mancha: islas,
+    resultado: islas === 0 ? 'OK' : 'FALLA', nota: `${islas} px de pieza conservada sueltos dentro de la tela`,
+  });
+
   const estados = [ORIGINAL, ...p.colores];
   for (const nuevo of p.colores) {
     const out = await pixelesDe(await colorearPrenda(p.recorte!, nuevo.hex, capas), ancho, alto);
     const medianaZona: Partial<Record<Zona, [number, number]>> = {};
+
+    /* Sin rellenar: píxel de tela que se pinta y quedó igual que en la foto (también en bordes y costuras, que la
+       prueba de tono omite), cuando el color nuevo está lejos del de la foto en ese píxel */
+    let tela = 0;
+    let sinRellenar = 0;
+    for (let i = 0; i < n; i++) {
+      const z = zona[i];
+      if (!pintadas.has(z) || foto[i * 4 + 3] < 8) continue;
+      const capa = capaDe(ZONAS[z - 1]);
+      const color = capa ? colorDeCapa(capa, nuevo.hex) : null;
+      if (!color) continue;
+      const [r, g, b] = aRgb(color);
+      const k = i * 4;
+      tela++;
+      const igual = Math.max(Math.abs(out[k] - foto[k]), Math.abs(out[k + 1] - foto[k + 1]), Math.abs(out[k + 2] - foto[k + 2])) <= 6;
+      if (igual && Math.hypot(foto[k] - r, foto[k + 1] - g, foto[k + 2] - b) > 60) sinRellenar++;
+    }
+    const pctSin = tela ? (100 * sinRellenar) / tela : 0;
+    for (const anterior of estados) {
+      if (anterior === nuevo) continue;
+      filas.push({
+        camisa: p.nombre, zona: 'sin rellenar', anterior: anterior.nombre, nuevo: nuevo.nombre, mancha: redondear(pctSin),
+        resultado: pctSin <= MAX_SIN_RELLENAR ? 'OK' : 'FALLA', nota: `${sinRellenar} px de tela sin pintar`,
+      });
+    }
 
     for (const [indice, nombreZona] of ZONAS.entries()) {
       const z = indice + 1;
@@ -285,9 +322,9 @@ export async function verificarCamisa(p: Producto): Promise<FilaReporte[]> {
         const F = [L.telaVieja[j * 3], L.telaVieja[j * 3 + 1], L.telaVieja[j * 3 + 2]];
         const d = (a: number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
         if (d(F, B) < 60) continue;
-        const a = L.alfa[j];
+        const a = L.fino[j] ? Math.min(1, L.alfa[j] * GROSOR_TRAZO_FINO) : L.alfa[j]; // la proporción con que se pintó
         const t = [L.tinta[j * 3], L.tinta[j * 3 + 1], L.tinta[j * 3 + 2]];
-        const I = L.parche[j] ? t : tintaLegible(t, B); // la tinta que se pintó (ajustada si no contrastaba)
+        const I = L.parche[j] ? t : tintaLegible(t, B, L.fino[j] === 1); // la tinta que se pintó (ajustada si no contrastaba)
         const mezcla = (T: readonly number[]) => [0, 1, 2].map((c) => a * I[c] + (1 - a) * T[c]);
         filo++;
         if (d(o, mezcla(F)) < d(o, mezcla(B))) halo++;
@@ -522,4 +559,43 @@ export async function verificarTransiciones(): Promise<FilaReporte[]> {
   }
   if (activo() !== 'Original') await ir(ORIGINAL);
   return filas;
+}
+
+/** Píxeles de piezas conservadas (detalles, 4) en grupos de ≤ MAX_ISLA px rodeados solo por zonas que se pintan. */
+function islasConservadas(zona: Uint8Array, ancho: number, alto: number, pintadas: Set<number>): number {
+  const n = ancho * alto;
+  const visto = new Uint8Array(n);
+  let total = 0;
+  for (let s = 0; s < n; s++) {
+    if (zona[s] !== 4 || visto[s]) continue;
+    const grupo: number[] = [];
+    const pila = [s];
+    visto[s] = 1;
+    let rodeada = true;
+    while (pila.length) {
+      const i = pila.pop()!;
+      grupo.push(i);
+      const x = i % ancho;
+      const y = (i - x) / ancho;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= ancho || yy >= alto) {
+            rodeada = false;
+            continue;
+          }
+          const j = yy * ancho + xx;
+          if (zona[j] === 4) {
+            if (!visto[j]) {
+              visto[j] = 1;
+              pila.push(j);
+            }
+          } else if (!pintadas.has(zona[j])) rodeada = false;
+        }
+      }
+    }
+    if (rodeada && grupo.length <= MAX_ISLA) total += grupo.length;
+  }
+  return total;
 }

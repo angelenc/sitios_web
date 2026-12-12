@@ -707,6 +707,9 @@ def zonificar(n, F, M, S, a, rgb):
     if halo.any():
         _, (iy, ix) = ndi.distance_transform_edt(z == 0, return_indices=True)
         z[halo] = z[iy[halo], ix[halo]]
+    # Huecos dentro del vivo (una sombra puntual sobre el rojo) se teñían como tela: son parte del vivo
+    hueco = vivo & ndi.binary_fill_holes(vivo & (z == DETALLES)) & np.isin(z, (CUELLO, CUERPO, INTERIOR, LOGOS))
+    z[hueco] = DETALLES
     return z
 
 def llenar_manchas(n, z, rgb):
@@ -765,7 +768,7 @@ BOTONES = {
     'comand': [(400, 198, 7), (399, 244, 7), (399, 305, 7)],
     'dualp': [(418, 228, 7), (417, 283, 7), (414, 357, 7)],
     'rectum': [(380, 205, 5), (409, 265, 6), (424, 199, 4)],
-    'jobs': [(404, 226, 5), (417, 275, 6), (417, 350, 5)],
+    'jobs': [(417, 275, 6), (417, 350, 5)],  # la sombra en el vivo rojo (404, 226) no es botón
     'storm': [(404, 217, 7), (404, 263, 7), (405, 315, 7)],
     'ardey': [(387, 233, 6), (386, 266, 6), (387, 337, 7)],
     'stuk': [(407, 226, 7), (413, 291, 7), (410, 365, 7)],
@@ -777,8 +780,83 @@ BOTONES = {
 VIVOS = {
     # caja, prueba del color puro del ribete, canal dominante (0 rojo, 2 azul) para crecer hacia su sombra
     'jobs': ((370, 195, 440, 385), lambda r, g, b: (r > 110) & (r > g + 45) & (r > b + 45), 0),
-    'uros': ((395, 185, 425, 365), lambda r, g, b: (b > 80) & (b > r + 35) & (b > g + 20), 2),
 }
+
+
+# Vivos finos que se recomponen como tinta (zona LOGOS): la recomposición de logos los deja como una línea limpia del
+# color del vivo sobre la tela nueva. Como detalle conservado quedaban en trozos dentados con su borde azul marino.
+# caja y umbral de «azul» (b − r) del vivo de Uros; solo asoma arriba y abajo de la tapeta, en medio va oculto.
+TRAZOS_TINTA = {
+    'uros': ((410, 196, 430, 378), 25),
+}
+
+
+def afinar_jobs(z, rgb):
+    """Jobs: el borde del maniquí era una recta a y≈200 (piedra beige pintada como cuello y cuello gris dentro del
+    maniquí) y la punta del vivo rojo arrastraba un halo gris rosado como detalle. La piedra es beige (r − b ≥ 25) y
+    la tela gris neutra (r − b < 12); del vivo solo queda como detalle lo rojo puro, el halo se pinta y lo antialia
+    la mezcla de fronteras."""
+    c = np.asarray(rgb, np.int32)[..., :3]
+    rb = c[..., 0] - c[..., 2]
+    rg = c[..., 0] - c[..., 1]
+    z = z.copy()
+    banda = np.zeros(z.shape, bool); banda[185:220, 350:480] = True
+    piedra = banda & (rb >= 25) & (rg < 25) & (c.mean(2) > 110)
+    tela = banda & (rb < 12)
+    z[piedra & np.isin(z, (CUELLO, CUERPO, INTERIOR))] = MANIQUI
+    z[tela & (z == MANIQUI)] = CUELLO
+    # Por píxel el borde quedaba dentado: voto de mayoría 7×7 entre piedra y cuello dentro de la banda
+    cambiable = banda & np.isin(z, (MANIQUI, CUELLO, CUERPO, INTERIOR))
+    voto = ndi.uniform_filter((z == MANIQUI).astype(np.float32), size=7) > 0.5
+    z[cambiable & voto] = MANIQUI
+    z[cambiable & ~voto & (z == MANIQUI)] = CUELLO
+    vivo = np.zeros(z.shape, bool); vivo[195:390, 365:455] = True
+    # Lo rojo puro del vivo (también su punta derecha, marcada como interior) es vivo; el halo rosado, tela
+    z[vivo & (rg >= 80) & (c[..., 0] > 120) & np.isin(z, (CUELLO, CUERPO, INTERIOR))] = DETALLES
+    halo = vivo & (z == DETALLES) & (rg < 80)
+    if halo.any():
+        pintada = np.isin(z, (CUELLO, CUERPO, MANGAS, INTERIOR))
+        _, (iy, ix) = ndi.distance_transform_edt(~pintada, return_indices=True)
+        z[halo] = z[iy[halo], ix[halo]]
+    # Huecos dentro del vivo (una sombra puntual sobre el rojo) se teñían como tela: son parte del vivo
+    hueco = vivo & ndi.binary_fill_holes(vivo & (z == DETALLES)) & np.isin(z, (CUELLO, CUERPO, INTERIOR, LOGOS))
+    z[hueco] = DETALLES
+    return z
+
+
+def limpiar_islas(z, maximo=20):
+    """Pedacitos de DETALLES (≤ maximo px) rodeados solo por tela (cuello, cuerpo, mangas, interior): restos de un
+    contorno o sombra que, conservados, quedaban como motas del color viejo sobre el color nuevo. Pasan a la tela
+    que los rodea (la mayoritaria)."""
+    z = z.copy()
+    tela = (CUELLO, CUERPO, MANGAS, INTERIOR)
+    lab, k = ndi.label(z == DETALLES, np.ones((3, 3)))
+    for i, sl in enumerate(ndi.find_objects(lab), start=1):
+        m = lab[sl] == i
+        if m.sum() > maximo:
+            continue
+        y0, y1 = max(0, sl[0].start - 1), sl[0].stop + 1
+        x0, x1 = max(0, sl[1].start - 1), sl[1].stop + 1
+        isla = np.zeros((y1 - y0, x1 - x0), bool)
+        isla[sl[0].start - y0:sl[0].stop - y0, sl[1].start - x0:sl[1].stop - x0] = m
+        borde = ndi.binary_dilation(isla, np.ones((3, 3))) & ~isla
+        vecinas = z[y0:y1, x0:x1][borde]
+        if vecinas.size and np.isin(vecinas, tela).all():
+            z[y0:y1, x0:x1][isla] = np.bincount(vecinas).argmax()
+    return z
+
+
+def marcar_trazos(n, z, rgb):
+    if n not in TRAZOS_TINTA:
+        return z
+    (x0, y0, x1, y1), umbral = TRAZOS_TINTA[n]
+    c = np.asarray(rgb, np.int32)[y0:y1, x0:x1, :3]
+    z = z.copy()
+    sub = z[y0:y1, x0:x1]
+    tinta = (c[..., 2] - c[..., 0] > umbral) & (c[..., 2] > c[..., 1]) & np.isin(sub, (CUELLO, CUERPO, DETALLES, INTERIOR))
+    sub[sub == DETALLES] = CUERPO  # restos dentados del vivo marcado antes como detalle
+    sub[tinta] = LOGOS
+    return z
 
 
 def marcar_vivos(n, z, rgb):
@@ -981,7 +1059,10 @@ if __name__ == '__main__':
         if n == 'mariner':
             z = afinar_mariner(z, rgb)
         z = marcar_logos(n, marcar_botones(n, alisar_tapeta(n, marcar_vivos(n, z, rgb), rgb)), rgb)
-        z = limpiar_motas_logo(z, rgb)
+        z = limpiar_motas_logo(marcar_trazos(n, z, rgb), rgb)
+        if n == 'jobs':
+            z = afinar_jobs(z, rgb)
+        z = limpiar_islas(z)
         print(n, 'manchas rellenadas (px):', rellenados)
         Image.fromarray(z * PASO, 'L').save(f'{OUT}/mascaras/{n}.png', optimize=True)
         rec = Image.open(f'{P}/polos-recorte/{n}.png').convert('RGBA')
