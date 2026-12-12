@@ -783,9 +783,8 @@ VIVOS = {
 }
 
 
-# Vivos finos que se recomponen como tinta (zona LOGOS): la recomposición de logos los deja como una línea limpia del
-# color del vivo sobre la tela nueva. Como detalle conservado quedaban en trozos dentados con su borde azul marino.
-# caja y umbral de «azul» (b − r) del vivo de Uros; solo asoma arriba y abajo de la tapeta, en medio va oculto.
+# Vivos que el cliente quiere del color elegido (no como detalle): el vivo azul junto a los botones de Uros se veía
+# como líneas azules sobre el color nuevo. Caja y umbral de «azul» (b − r); el vivo y su antialias pasan a tela.
 TRAZOS_TINTA = {
     'uros': ((410, 196, 430, 378), 25),
 }
@@ -855,7 +854,8 @@ def marcar_trazos(n, z, rgb):
     sub = z[y0:y1, x0:x1]
     tinta = (c[..., 2] - c[..., 0] > umbral) & (c[..., 2] > c[..., 1]) & np.isin(sub, (CUELLO, CUERPO, DETALLES, INTERIOR))
     sub[sub == DETALLES] = CUERPO  # restos dentados del vivo marcado antes como detalle
-    sub[tinta] = LOGOS
+    tinta = ndi.binary_dilation(tinta) & np.isin(sub, (CUELLO, CUERPO, INTERIOR, LOGOS))  # con su antialias
+    sub[tinta] = CUERPO
     return z
 
 

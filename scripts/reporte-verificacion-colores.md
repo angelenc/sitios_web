@@ -42,7 +42,7 @@ Además: transiciones de color en la página (558/558 correctas), pruebas de pun
 
 ## Correcciones de esta entrega
 
-- **Uros:** el vivo azul de la tapeta solo asoma arriba y abajo; quedaba en trozos dentados. Ahora se recompone como tinta: una línea limpia sobre el color nuevo.
+- **Uros:** el vivo azul junto a los botones se pinta con el color elegido; ya no quedan líneas azules en la tapeta.
 - **Jobs:** el borde del maniquí era una recta que dejaba cuello sin pintar y piedra pintada; ahora sigue la curva real. La punta del vivo rojo ya no arrastra halo gris ni puntos.
 - **Ardey (logo izquierdo «Center Toluca»):** el texto bordado fino se lleva a su color puro, con más cuerpo y contraste de texto pequeño: se lee en todos los colores.
 - **Todas:** se eliminaron las islas de color viejo (Clintec, Rectum, Activ, Olimpia, Trimen, Payis, Subem, Mariner) y los píxeles de tela sin pintar en las fronteras con piezas del mismo tono (Trimen, Comand, Uros, Just).
