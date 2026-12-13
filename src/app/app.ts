@@ -1,12 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { BienvenidaComponent } from './components/bienvenida/bienvenida.component';
+import { WelcomePanelComponent } from './components/welcome-panel/welcome-panel.component';
 
 const CLAVE_BIENVENIDA = 'uni-bienvenida';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BienvenidaComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, WelcomePanelComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {

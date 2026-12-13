@@ -1,0 +1,115 @@
+<div class="wlc-raiz" (transitionend)="fin($event)">
+  <!-- Fondo: mesh de color, líneas SVG, grano y partículas (todo decorativo) -->
+  <div class="wlc-fondo" aria-hidden="true">
+    <div class="wlc-capa wlc-capa--blobs">
+      <i class="wlc-blob wlc-blob--a"></i>
+      <i class="wlc-blob wlc-blob--b"></i>
+      <i class="wlc-blob wlc-blob--c"></i>
+    </div>
+    <svg class="wlc-capa wlc-capa--lineas wlc-lineas" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice">
+      <path pathLength="1" d="M-20 560 L420 120 L760 330 L1220 -10" style="--d: 0" />
+      <path pathLength="1" class="wlc-l2" d="M-20 660 L300 420 L640 600 L1220 250" style="--d: 300" />
+      <circle pathLength="1" class="wlc-l3" cx="980" cy="470" r="150" style="--d: 600" />
+      <path pathLength="1" class="wlc-l3" d="M120 90 L220 20 L320 90 Z" style="--d: 900" />
+    </svg>
+    <div class="wlc-grano"></div>
+    <canvas #lienzo class="wlc-capa wlc-capa--lienzo"></canvas>
+  </div>
+
+  <header class="wlc-barra wlc-aparece" style="--d: 100">
+    <span class="wlc-marca">Uni <b>+</b></span>
+    <div class="wlc-selector" role="group" aria-label="Elegir sección">
+      @for (p of pestanas; track p.id) {
+        <button
+          type="button"
+          class="wlc-tab"
+          [class.wlc-activa]="pestana().id === p.id"
+          [attr.aria-pressed]="pestana().id === p.id"
+          (click)="elegir(p)"
+        >
+          {{ p.etiqueta }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <main class="wlc-centro">
+    <div class="wlc-texto" aria-live="polite">
+      <p class="wlc-kicker wlc-aparece" style="--d: 250">{{ pestana().kicker }}</p>
+      <h2 class="wlc-titular">
+        @for (w of palabras(); track pestana().id + $index) {
+          <span class="wlc-palabra" [style.--d]="350 + $index * 90">{{ w }}</span>
+        }
+      </h2>
+      <p class="wlc-sub wlc-aparece" style="--d: 1000">{{ pestana().texto }}</p>
+
+      <div class="wlc-acciones">
+        <span class="wlc-pop" style="--d: 1200">
+          <button
+            #principal
+            type="button"
+            class="wlc-btn wlc-btn--main"
+            (pointermove)="imantar($event)"
+            (pointerleave)="soltar($event)"
+            (click)="onda($event); entrar()"
+          >
+            <span class="wlc-ondas" aria-hidden="true"></span>
+            Entrar al catálogo <span aria-hidden="true">→</span>
+          </button>
+        </span>
+        <span class="wlc-pop" style="--d: 1320">
+          <button
+            type="button"
+            class="wlc-btn wlc-btn--sec"
+            (pointermove)="imantar($event)"
+            (pointerleave)="soltar($event)"
+            (click)="onda($event); entrar('como-cotizar')"
+          >
+            <span class="wlc-ondas" aria-hidden="true"></span>
+            Cómo cotizar
+          </button>
+        </span>
+      </div>
+    </div>
+
+    <!-- Tarjeta de prenda: tilt 3D con brillo (ilustración decorativa) -->
+    <div class="wlc-capa wlc-capa--tarjeta wlc-tarjeta-caja wlc-aparece" style="--d: 500">
+      <div class="wlc-tarjeta" (pointermove)="inclinar($event)" (pointerleave)="enderezar($event)">
+        <svg class="wlc-polo" viewBox="0 0 200 200" role="img" aria-label="Ilustración de una playera polo">
+          <path
+            pathLength="1"
+            d="M60 30 L85 20 L100 48 L115 20 L140 30 L180 60 L158 84 L142 72 L142 175 Q142 180 137 180 L63 180 Q58 180 58 175 L58 72 L42 84 L20 60 Z"
+          />
+          <path pathLength="1" class="wlc-polo-det" d="M100 48 L100 96 M94 62 h12 M94 78 h12" />
+        </svg>
+        <span class="wlc-tarjeta-pie">Polo · Piqué y dry fit</span>
+        <i class="wlc-brillo" aria-hidden="true"></i>
+      </div>
+      <span class="wlc-sticker" aria-hidden="true">Nueva<br />colección</span>
+    </div>
+  </main>
+
+  <p class="wlc-desliza wlc-aparece" style="--d: 1500" aria-hidden="true">
+    Desliza
+    <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 4v16m0 0l-6-6m6 6l6-6" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+  </p>
+
+  <div class="wlc-marquee wlc-aparece" style="--d: 1400" aria-hidden="true">
+    <div class="wlc-marquee-pista">
+      @for (copia of [0, 1]; track copia) {
+        @for (f of frases; track f) {
+          <span>{{ f }}</span><span class="wlc-estrella">✦</span>
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Halo neón del cursor (solo equipos con mouse) -->
+  <div #halo class="wlc-halo" aria-hidden="true"><i></i></div>
+
+  <!-- Preloader neón -->
+  <div class="wlc-pre" aria-hidden="true">
+    <span class="wlc-pre-marca">Uni +</span>
+    <i class="wlc-pre-barra"></i>
+  </div>
+</div>
