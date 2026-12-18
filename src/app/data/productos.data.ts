@@ -137,7 +137,36 @@ function camisa(clave: string, nombre: string, manga: string, sin: readonly stri
 
 // Modelos de las páginas 2 a 16 (Camisas y playeras) y 69 y 70 (Prendas escolares) del catálogo.
 // Género según el corte de cada foto del catálogo: Activ, Mariner y Uros son entalladas (de mujer).
-export const PRODUCTOS: Producto[] = [
+/** Colores de fábrica que se ven en cada recorte (a ojo, sin sombras ni bordados pequeños): el botón Predeterminado los muestra. */
+const ORIGINALES: Readonly<Record<string, readonly string[]>> = {
+  'polo-trimen': ['#d20a1f', '#e8e6ee', '#187553'],
+  'polo-versa': ['#0139a5'],
+  'polo-clintec': ['#123782', '#2aa8d8'],
+  'polo-subem': ['#2b2b2b', '#c4161f'],
+  'polo-activ': ['#1b1f33'],
+  'polo-just': ['#f4d58e', '#bb9885'],
+  'polo-mariner': ['#0b0d0e', '#efecea'],
+  'polo-uros': ['#161923', '#072064'],
+  'polo-olimpia': ['#21263c'],
+  'polo-comand': ['#171817', '#ebe8ec', '#bfb8b5'],
+  'polo-dualp': ['#e1dedc', '#181c23'],
+  'polo-rectum': ['#151521'],
+  'polo-jobs': ['#aeacae'],
+  'polo-storm': ['#bdbbc0'],
+  'polo-ardey': ['#cc091b'],
+  'polo-payis': ['#e8e4e5', '#2e8b3e', '#f08a24'],
+  'polo-stuk': ['#e8e6e8', '#09102a'],
+  'camisa-taurus': ['#e6e3de'],
+  'camisa-elegant': ['#fa6169'],
+  'camisa-imperial': ['#1f1d21', '#e1dada', '#c8202a'],
+  'camisa-vermun': ['#949ab9'],
+  'filipina-baki': ['#0a0a0b'],
+  'delantal-premon': ['#ece8e6', '#bf252b'],
+  'mandil-service': ['#e6e1de', '#908682', '#090809'],
+  'mandil-simter': ['#0a0a0c', '#dbd5d9'],
+};
+
+const PRENDAS: Producto[] = [
   playera('Trimen', 'Dry fit', 'Hombre', ['Rojo']),
   playera('Versa', 'Dry fit', 'Hombre', ['Azul']),
   playera('Clintec', 'Pique', 'Hombre', ['Azul']),
@@ -172,3 +201,5 @@ export const PRODUCTOS: Producto[] = [
     'Mandil completo con peto y bolsillo, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
     'mandil completo peto pique mesero', 'Negro'),
 ];
+
+export const PRODUCTOS: Producto[] = PRENDAS.map((p) => ({ ...p, originales: ORIGINALES[p.slug] }));

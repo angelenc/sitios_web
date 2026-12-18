@@ -13,7 +13,7 @@ import { CarritoService } from '../../services/carrito.service';
 import { CatalogoService } from '../../services/catalogo.service';
 import { ClientesService } from '../../services/clientes.service';
 import { CORREO_PRUEBA, mensajeDeError } from '../../utils/api';
-import { COLOR_ORIGINAL, detalleLineas, piezasDeColor } from '../../utils/colores';
+import { COLOR_ORIGINAL, detalleLineas, muestraOriginal, piezasDeColor } from '../../utils/colores';
 import { Reparto } from '../../utils/reparto';
 import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
 
@@ -48,6 +48,7 @@ export class ProductoPage {
   protected readonly destino = CORREO_PRUEBA;
   protected readonly tipo = TIPO_CORTE;
   protected readonly detalleLineas = detalleLineas;
+  protected readonly muestraOriginal = muestraOriginal;
 
   // Prenda y precio
   protected readonly producto = computed(() => this.catalogo.porSlug(this.slug()));

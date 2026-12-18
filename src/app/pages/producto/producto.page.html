@@ -21,7 +21,7 @@
         <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
 
         <span class="vista-color" aria-live="polite">
-          <span class="punto" [style.background]="colorActivo(p.slug)?.hex ?? null" [class.original]="!colorActivo(p.slug)" aria-hidden="true"></span>
+          <span class="punto" [style.background]="colorActivo(p.slug)?.hex ?? muestraOriginal(p)" [class.original]="!colorActivo(p.slug)" aria-hidden="true"></span>
           {{ colorActivo(p.slug)?.nombre ?? 'Color original' }}
         </span>
       </div>
@@ -72,7 +72,7 @@
               title="Volver al diseño original de la camisa"
               (click)="restablecer()"
             >
-              <span class="punto original" aria-hidden="true"></span>
+              <span class="punto original" [style.background]="muestraOriginal(p)" aria-hidden="true"></span>
               Predeterminado
             </button>
           </li>
@@ -138,7 +138,7 @@
             @for (f of filas(); track f.nombre) {
               <li [class.con-piezas]="reparto.piezasDe(f.nombre) > 0">
                 <button type="button" class="reparto-color" [attr.aria-label]="'Ver la prenda en ' + f.etiqueta.toLowerCase()" (click)="verColor(p, f)">
-                  <span class="punto" [class.original]="!f.hex" [style.background]="f.hex" aria-hidden="true"></span>
+                  <span class="punto" [class.original]="!f.hex" [style.background]="f.hex ?? muestraOriginal(p)" aria-hidden="true"></span>
                   {{ f.etiqueta }}
                 </button>
                 <span class="contador" aria-live="polite">{{ contador(f.nombre) }}</span>

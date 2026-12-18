@@ -24,3 +24,12 @@ export function piezasDeColor(color: string, n: number): string {
 export function detalleLineas(lineas: readonly LineaCotizacion[]): string {
   return lineas.map((l) => piezasDeColor(l.color, l.cantidad)).join(', ');
 }
+
+/** Fondo CSS del botón «Predeterminado»: los colores de fábrica en franjas verticales iguales, de cortes rectos; null si no se conocen. */
+export function muestraOriginal(p: { originales?: readonly string[] }): string | null {
+  const c = p.originales;
+  if (!c?.length) return null;
+  if (c.length === 1) return c[0];
+  const paso = 100 / c.length;
+  return `linear-gradient(90deg, ${c.map((h, i) => `${h} 0 ${((i + 1) * paso).toFixed(2)}%`).join(', ')})`;
+}

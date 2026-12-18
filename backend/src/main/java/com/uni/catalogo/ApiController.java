@@ -13,14 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -56,24 +49,15 @@ public class ApiController {
     private final ImagenRepository imagenes;
     private final PedidoRepository pedidos;
 
-    private static final Logger log = LoggerFactory.getLogger(ApiController.class);
-
-    private final ObjectProvider<JavaMailSender> correo; // vacío si no hay SMTP configurado
-    private final String correoServicio;
-    private final String correoPrueba;
+    private final CotizacionCorreoService correo;
 
     public ApiController(ClienteRepository clientes, ProductoRepository productos,
-                         ImagenRepository imagenes, PedidoRepository pedidos,
-                         ObjectProvider<JavaMailSender> correo,
-                         @Value("${app.correo-servicio}") String correoServicio,
-                         @Value("${app.correo-prueba:}") String correoPrueba) {
+                         ImagenRepository imagenes, PedidoRepository pedidos, CotizacionCorreoService correo) {
         this.clientes = clientes;
         this.productos = productos;
         this.imagenes = imagenes;
         this.pedidos = pedidos;
         this.correo = correo;
-        this.correoServicio = correoServicio;
-        this.correoPrueba = correoPrueba;
     }
 
     @GetMapping("/clientes")
@@ -150,7 +134,7 @@ public class ApiController {
             else p.cotizacion = guardados.get(0).id;
             guardados.add(p);
         }
-        var correoEnviado = avisar(guardados);
+        var correoEnviado = correo.enviar(guardados);
         // Endpoint público: no se devuelve el cliente, para no revelar datos de quien ya existe con ese correo.
         var primero = guardados.get(0);
         return new PedidoRespuesta(primero.id, tipo, producto.nombre, talla.nombre, piezas(guardados), total(guardados),
@@ -164,44 +148,6 @@ public class ApiController {
     private static BigDecimal total(List<Pedido> lineas) {
         var precio = lineas.get(0).precioUnitario;
         return precio == null ? null : precio.multiply(BigDecimal.valueOf(piezas(lineas)));
-    }
-
-    /** Correo al cliente con copia al servicio. Un fallo de SMTP no debe anular el pedido ya guardado: devuelve si salió. */
-    private boolean avisar(List<Pedido> lineas) {
-        var p = lineas.get(0);
-        var sender = correo.getIfAvailable();
-        if (sender == null) {
-            log.warn("Cotización {} guardada, pero no hay SMTP configurado: no se envió correo", p.id);
-            return false;
-        }
-        try {
-            var detalle = new StringBuilder();
-            lineas.forEach(l -> detalle.append("\n  - ").append(l.color.nombre).append(": ").append(l.cantidad)
-                    .append(l.cantidad == 1 ? " pieza" : " piezas"));
-            var m = new SimpleMailMessage();
-            // Modo de prueba: todo llega a un solo correo (y se dice para quién era); sin él, al cliente con copia al servicio
-            if (correoPrueba.isBlank()) {
-                m.setTo(p.cliente.correo);
-                m.setCc(correoServicio);
-            } else {
-                m.setTo(correoPrueba);
-            }
-            m.setSubject(("pedido".equals(p.tipo) ? "Pedido #" : "Cotización #") + p.id);
-            m.setText((correoPrueba.isBlank() ? "" : "[CORREO DE PRUEBA] Era para: " + p.cliente.nombre + " <" + p.cliente.correo + ">" + "\n\n")
-                    + "Hola " + p.cliente.nombre + ",\n\n"
-                    + ("pedido".equals(p.tipo) ? "Levantamos tu pedido:" : "Recibimos tu solicitud de cotización:") + "\n"
-                    + "Producto: " + p.producto.nombre + "\nTalla: " + p.talla.nombre
-                    + "\nPiezas por color:" + detalle
-                    + "\nTotal de piezas: " + piezas(lineas)
-                    + (total(lineas) == null ? "" : "\nTotal estimado: $" + total(lineas))
-                    + "\nDirección: " + p.cliente.direccion
-                    + (correoPrueba.isBlank() ? "\n\nEsta es una copia para el equipo de servicio (" + correoServicio + ")." : ""));
-            sender.send(m);
-            return true;
-        } catch (MailException e) {
-            log.error("No se pudo enviar el correo de la cotización {}", p.id, e);
-            return false;
-        }
     }
 
     // Copia solo los datos del formulario: un id enviado por el cliente no debe sobrescribir filas.

@@ -60,6 +60,8 @@ export interface Producto {
   recorte?: string;
   /** Capas del recorte y su color por variante (solo si hay recorte). Las sombras salen de la luminancia de la foto. */
   capas?: readonly CapaPrenda[];
+  /** Colores de fábrica de la prenda (hasta 3, el principal primero): los muestra el botón «Predeterminado». */
+  originales?: readonly string[];
   tallas: string[];
   colores: ColorProducto[];
 }

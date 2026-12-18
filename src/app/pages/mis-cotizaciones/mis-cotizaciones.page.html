@@ -1,0 +1,58 @@
+<section class="cabeza">
+  <p class="kicker">Tus cotizaciones</p>
+  <h1 class="titulo">Clientes</h1>
+  <p class="lead">Consulta lo que has cotizado o pedido. Para proteger tus datos te enviamos un código a tu correo.</p>
+</section>
+
+@switch (paso()) {
+  @case ('correo') {
+    <form class="tarjeta-form acceso" [formGroup]="formCorreo" (ngSubmit)="pedirCodigo()" novalidate>
+      <h2>Tu correo</h2>
+      <label class="campo">
+        <span>Correo con el que cotizaste</span>
+        <input type="email" formControlName="correo" autocomplete="email" maxlength="100" />
+      </label>
+      @if (mensaje(); as m) {
+        <p class="error" role="alert">{{ m }}</p>
+      }
+      <button type="submit" class="boton principal" [disabled]="ocupado()">Enviarme el código</button>
+    </form>
+  }
+  @case ('codigo') {
+    <form class="tarjeta-form acceso" [formGroup]="formCodigo" (ngSubmit)="ver()" novalidate>
+      <h2>Escribe tu código</h2>
+      <p class="nota">
+        Si ese correo tiene cotizaciones, enviamos un código de 6 dígitos (vale 10 minutos).
+        <br />Estamos en pruebas: el código llega a {{ destino }}.
+      </p>
+      <label class="campo">
+        <span>Código</span>
+        <input formControlName="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+      </label>
+      @if (mensaje(); as m) {
+        <p class="error" role="alert">{{ m }}</p>
+      }
+      <button type="submit" class="boton principal" [disabled]="ocupado()">Ver mis cotizaciones</button>
+      <button type="button" class="boton secundario" (click)="salir()">Usar otro correo</button>
+    </form>
+  }
+  @case ('lista') {
+    <div class="encabezado-lista">
+      <h2>Hola, {{ nombre() }}</h2>
+      <button type="button" class="boton secundario" (click)="salir()">Salir</button>
+    </div>
+    <p class="conteo">{{ cotizaciones().length }} {{ cotizaciones().length === 1 ? 'solicitud' : 'solicitudes' }}</p>
+    @for (c of cotizaciones(); track c.id) {
+      <article class="cliente">
+        <div>
+          <h3>{{ numero(c) }} · {{ c.producto }}</h3>
+          <p class="correo">Talla {{ c.talla }} · {{ detalleLineas(c.lineas) }} ({{ c.piezas }} {{ c.piezas === 1 ? 'pieza' : 'piezas' }})</p>
+          <p class="direccion">{{ c.fecha | date: 'dd/MM/yyyy HH:mm' }}</p>
+        </div>
+        <span class="pedidos">{{ c.total === null ? 'Por cotizar' : (c.total | currency: 'MXN' : 'symbol-narrow') }}</span>
+      </article>
+    } @empty {
+      <p class="vacio">Aún no tienes solicitudes.</p>
+    }
+  }
+}

@@ -30,7 +30,7 @@ public class Seguridad {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/error").permitAll() // sin esto, un 400 o 404 se convierte en 401
-                        .requestMatchers(HttpMethod.POST, "/api/pedidos").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/pedidos", "/api/mis-cotizaciones", "/api/mis-cotizaciones/codigo").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/**").permitAll()
                         .anyRequest().authenticated())
                 // Sin la cabecera WWW-Authenticate el navegador no abre su ventana de clave nativa

@@ -19,8 +19,14 @@ export const routes: Routes = [
   },
   {
     path: 'clientes',
-    loadComponent: () => import('./pages/clientes/clientes.page').then((m) => m.ClientesPage),
+    loadComponent: () => import('./pages/mis-cotizaciones/mis-cotizaciones.page').then((m) => m.MisCotizacionesPage),
     title: 'Clientes · Uni +',
+  },
+  {
+    // Panel interno del equipo (pide usuario y clave); no tiene enlace en el menú público.
+    path: 'equipo',
+    loadComponent: () => import('./pages/clientes/clientes.page').then((m) => m.ClientesPage),
+    title: 'Equipo · Uni +',
   },
   { path: '**', redirectTo: '' },
 ];

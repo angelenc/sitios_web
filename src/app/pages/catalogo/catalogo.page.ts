@@ -8,6 +8,7 @@ import { SolComponent } from '../../components/motion/sol.component';
 import { RouterLink } from '@angular/router';
 import { ColorProducto, Producto } from '../../models/producto.model';
 import { CatalogoService } from '../../services/catalogo.service';
+import { muestraOriginal } from '../../utils/colores';
 import { normalizar, valor } from '../../utils/texto';
 import { reducirMovimiento } from '../../utils/movimiento';
 
@@ -29,6 +30,7 @@ export class CatalogoPage {
   private readonly catalogo = inject(CatalogoService);
 
   protected readonly valor = valor;
+  protected readonly muestraOriginal = muestraOriginal;
   protected readonly categorias = ['Todas', 'Hombre', 'Mujer', 'Camisas', 'Equipo alimenticio'];
   protected readonly materiales = ['Pique', 'Dry fit', '50% poliéster', '50% algodón', '1 bordado', 'Tallas 28 a 48'];
   protected readonly palabrasMateriales = ['Piqué.', 'Dry fit.', 'Algodón.', 'Poliéster.', 'Bordado.'];

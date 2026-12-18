@@ -155,15 +155,15 @@ test.describe('Detalle y cotización', () => {
   });
 });
 
-test.describe('Clientes', () => {
+test.describe('Panel del equipo (/equipo)', () => {
   test('lista los clientes de prueba', async ({ page }) => {
-    await page.goto('/clientes');
+    await page.goto('/equipo');
     await expect(page.getByText('2 clientes')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Ana Torres' })).toBeVisible();
   });
 
   test('el registro manual valida y luego guarda', async ({ page }) => {
-    await page.goto('/clientes');
+    await page.goto('/equipo');
     await page.getByRole('button', { name: 'Guardar cliente' }).click();
     await expect(page.getByText('Escribe tu nombre (mínimo 3 letras).')).toBeVisible();
 
@@ -178,10 +178,23 @@ test.describe('Clientes', () => {
   });
 
   test('el buscador filtra por nombre', async ({ page }) => {
-    await page.goto('/clientes');
+    await page.goto('/equipo');
     await page.getByRole('searchbox').fill('luis');
     await expect(page.getByText('1 cliente', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Luis Medina' })).toBeVisible();
+  });
+
+  test('el panel público Clientes no muestra datos sin el código del correo', async ({ page }) => {
+    await page.goto('/clientes');
+    await expect(page.getByRole('heading', { name: 'Tu correo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ana Torres' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Acceso del equipo' })).toHaveCount(0);
+    await page.getByLabel('Correo con el que cotizaste').fill('nadie@correo.example');
+    await page.getByRole('button', { name: 'Enviarme el código' }).click();
+    await expect(page.getByRole('heading', { name: 'Escribe tu código' })).toBeVisible();
+    await page.getByLabel('Código').fill('000000');
+    await page.getByRole('button', { name: 'Ver mis cotizaciones' }).click();
+    await expect(page.getByRole('alert')).toContainText('Código incorrecto o vencido');
   });
 });
 
@@ -459,15 +472,15 @@ test.describe('Carrito y Levantar pedido', () => {
     await expect(page.getByRole('button', { name: 'Cotizar', exact: true })).toBeVisible();
   });
 
-  test('la bienvenida tiene Levantar pedido y no tiene el botón del carrito', async ({ page }) => {
+  test('la bienvenida solo tiene Catálogo, Clientes y Cotizar (sin Levantar pedido ni carrito)', async ({ page }) => {
     await page.addInitScript(() => sessionStorage.removeItem('uni-bienvenida'));
     await page.goto('/');
     const bienvenida = page.getByRole('dialog', { name: 'Bienvenida a Uni +' });
-    await expect(bienvenida.getByRole('button', { name: 'Levantar pedido' })).toBeVisible();
+    const menu = bienvenida.locator('.menu');
+    await expect(menu.getByRole('button')).toHaveText(['Catálogo', 'Clientes', 'Cotizar']);
+    await expect(bienvenida.getByRole('button', { name: 'Levantar pedido' })).toHaveCount(0);
     await expect(bienvenida.getByRole('link', { name: /Carrito/ })).toHaveCount(0);
     await expect(bienvenida.getByRole('button', { name: /Carrito|Agregar al carrito/ })).toHaveCount(0);
-    await bienvenida.getByRole('button', { name: 'Levantar pedido' }).click();
-    await expect(page).toHaveURL(/\/carrito$/);
   });
 });
 
@@ -491,7 +504,7 @@ test.describe('Cabecera y rutas', () => {
   });
 
   test('las páginas se cargan bajo demanda: Clientes pide el acceso del equipo antes de mostrar datos', async ({ page }) => {
-    await page.goto('/clientes');
+    await page.goto('/equipo');
     await expect(page.getByRole('heading', { level: 1, name: 'Clientes' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Acceso del equipo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();

@@ -1,0 +1,104 @@
+package com.uni.catalogo;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Panel público «Clientes»: cada cliente ve solo sus cotizaciones y pedidos, tras demostrar que el correo es suyo con un
+ * código de 6 dígitos que se le envía. Los endpoints son públicos (ver Seguridad) y no revelan si un correo existe.
+ * shortcut: los códigos viven en memoria (se pierden al reiniciar y no sirven con más de un servidor); con varias
+ * instancias, guardarlos en la base o en Redis.
+ */
+@RestController
+@RequestMapping("/api/mis-cotizaciones")
+@CrossOrigin(originPatterns = "http://localhost:*")
+public class MisCotizacionesController {
+    public record PideCodigo(@NotBlank @Email @Size(max = 100) String correo) {}
+
+    public record Consulta(@NotBlank @Email @Size(max = 100) String correo, @NotBlank @Pattern(regexp = "\\d{6}") String codigo) {}
+
+    public record Linea(String color, Integer cantidad) {}
+
+    public record Cotizacion(Long id, String tipo, String producto, String talla, int piezas, BigDecimal total,
+                             Instant fecha, List<Linea> lineas) {}
+
+    public record Resultado(String nombre, List<Cotizacion> cotizaciones) {}
+
+    private record Pendiente(String codigo, Instant vence, Instant enviado, int intentos) {}
+
+    private static final Duration VIGENCIA = Duration.ofMinutes(10);
+    private static final Duration ENTRE_ENVIOS = Duration.ofSeconds(60);
+    private static final int MAX_INTENTOS = 5;
+
+    private final Map<String, Pendiente> codigos = new ConcurrentHashMap<>();
+    private final SecureRandom azar = new SecureRandom();
+    private final ClienteRepository clientes;
+    private final PedidoRepository pedidos;
+    private final CotizacionCorreoService correo;
+
+    public MisCotizacionesController(ClienteRepository clientes, PedidoRepository pedidos, CotizacionCorreoService correo) {
+        this.clientes = clientes;
+        this.pedidos = pedidos;
+        this.correo = correo;
+    }
+
+    /** Siempre 204, exista o no el correo: así nadie averigua quién es cliente. */
+    @PostMapping("/codigo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void pedirCodigo(@Valid @RequestBody PideCodigo p) {
+        var clave = p.correo().toLowerCase();
+        var ahora = Instant.now();
+        var previo = codigos.get(clave);
+        if (previo != null && previo.enviado().plus(ENTRE_ENVIOS).isAfter(ahora)) return;
+        if (clientes.findByCorreo(p.correo()).isEmpty()) return;
+        var codigo = String.format("%06d", azar.nextInt(1_000_000));
+        codigos.put(clave, new Pendiente(codigo, ahora.plus(VIGENCIA), ahora, 0));
+        correo.enviarCodigo(p.correo(), codigo);
+    }
+
+    @PostMapping
+    Resultado consultar(@Valid @RequestBody Consulta c) {
+        var clave = c.correo().toLowerCase();
+        var pendiente = codigos.get(clave);
+        if (pendiente == null || pendiente.vence().isBefore(Instant.now()) || pendiente.intentos() >= MAX_INTENTOS) {
+            codigos.remove(clave);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
+        }
+        if (!MessageDigest.isEqual(pendiente.codigo().getBytes(), c.codigo().getBytes())) {
+            codigos.put(clave, new Pendiente(pendiente.codigo(), pendiente.vence(), pendiente.enviado(), pendiente.intentos() + 1));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
+        }
+        codigos.remove(clave); // un código sirve una sola vez
+        var cliente = clientes.findByCorreo(c.correo())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido"));
+        var lineas = pedidos.findByClienteIdOrderByFechaDesc(cliente.id).stream()
+                .collect(Collectors.groupingBy(p -> p.cotizacion != null ? p.cotizacion : p.id));
+        var lista = lineas.values().stream().map(MisCotizacionesController::agrupar)
+                .sorted((a, b) -> b.fecha().compareTo(a.fecha())).toList();
+        return new Resultado(cliente.nombre, lista);
+    }
+
+    private static Cotizacion agrupar(List<Pedido> filas) {
+        var p = filas.get(0);
+        var piezas = filas.stream().mapToInt(f -> f.cantidad == null ? 1 : f.cantidad).sum();
+        var total = p.precioUnitario == null ? null : p.precioUnitario.multiply(BigDecimal.valueOf(piezas));
+        return new Cotizacion(p.cotizacion != null ? p.cotizacion : p.id, p.tipo == null ? "cotizacion" : p.tipo,
+                p.producto.nombre, p.talla.nombre, piezas, total, p.fecha,
+                filas.stream().map(f -> new Linea(f.color.nombre, f.cantidad)).toList());
+    }
+}

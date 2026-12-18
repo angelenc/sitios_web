@@ -22,17 +22,11 @@ export class App {
   protected readonly carrito = inject(CarritoService);
   /** Verdadero mientras las cortinas suben: el catálogo se asienta a la vez. */
   readonly entrando = signal(false);
-  /** La bienvenida sale en cada carga de la página (también al refrescar) y al pulsar el logo. */
+  /** La bienvenida sale en cada carga de la página (también al refrescar). El logo lleva al panel principal. */
   readonly bienvenida = signal(!sessionStorage.getItem(OMITIR_BIENVENIDA));
 
   cerrarBienvenida(): void {
     this.bienvenida.set(false);
-  }
-
-  /** Vuelve al panel de bienvenida (el logo también lleva a la portada). */
-  mostrarBienvenida(): void {
-    this.entrando.set(false);
-    this.bienvenida.set(true);
   }
 
   bloquearImagen(evento: Event): void {
