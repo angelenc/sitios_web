@@ -52,3 +52,10 @@ Thumbs.db
 # Playwright
 /test-results
 /playwright-report
+
+# Claves y archivos locales: nunca se suben
+/.claude/
+/backend/target/
+/backend/config/application-local.properties
+.env
+.env.*

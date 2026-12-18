@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 6vw, 5rem) clamp(1.25rem, 5vw, 4rem) 6rem;
+}
+.kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--acento);
+  margin: 0 0 1rem;
+}
+.titulo {
+  font-family: var(--serif);
+  font-weight: 360;
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75rem;
+}
+.lead {
+  color: var(--tinta-2);
+  max-width: 56ch;
+  margin: 0 0 3rem;
+}
+
+.dos-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .dos-columnas {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tarjeta-form {
+  display: grid;
+  gap: 1.1rem;
+  padding: 2rem;
+  border-radius: var(--radio);
+  background: #fbf8f2;
+  border: 1px solid var(--linea);
+  position: sticky;
+  top: 6rem;
+}
+.dos-columnas[hidden] {
+  display: none;
+}
+.acceso {
+  max-width: 380px;
+  position: static;
+}
+.acceso .nota {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tinta-2);
+}
+.cerrar-sesion {
+  margin-bottom: 1.5rem;
+}
+.tarjeta-form h2 {
+  font-size: 1.8rem;
+  margin: 0 0 0.25rem;
+}
+.ok {
+  color: var(--bosque);
+  font-weight: 600;
+  margin: 0;
+}
+
+.lista {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.buscador input {
+  width: 100%;
+  padding: 0.95rem 1.3rem;
+  border-radius: 999px;
+  background: #fbf8f2;
+}
+.conteo {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.9rem;
+  color: var(--tinta-3);
+}
+.cliente {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.4rem 1.6rem;
+  border-radius: var(--radio);
+  border: 1px solid var(--linea);
+  background: #fbf8f2;
+  transition:
+    transform 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+  animation: subir 0.6s var(--ease) both;
+}
+.cliente:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px -24px rgb(22 19 15 / 0.35);
+}
+.cliente h3 {
+  font-size: 1.4rem;
+  margin: 0 0 0.25rem;
+}
+.cliente p {
+  margin: 0;
+}
+.correo {
+  color: var(--tinta-2);
+  font-size: 0.92rem;
+}
+.direccion {
+  color: var(--tinta-3);
+  font-size: 0.88rem;
+}
+.pedidos {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--papel-2);
+  color: var(--tinta-2);
+}
+.vacio {
+  color: var(--tinta-3);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}

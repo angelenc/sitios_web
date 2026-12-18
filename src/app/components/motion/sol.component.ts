@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
-import { reducirMovimiento } from '../../utils/movimiento';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 interface Rayo {
   x1: number;
@@ -30,7 +29,7 @@ function rayos(cantidad: number, radioInicial: number, radioFinal: number): Rayo
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <g class="rayos" #rayos>
+      <g class="rayos">
         @for (r of lineas; track $index) {
           <line [attr.x1]="r.x1" [attr.y1]="r.y1" [attr.x2]="r.x2" [attr.y2]="r.y2" />
         }
@@ -42,11 +41,24 @@ function rayos(cantidad: number, radioInicial: number, radioFinal: number): Rayo
       display: block;
       pointer-events: none;
     }
+    /* El giro es una animación CSS de transform sobre el svg completo: la hace el compositor, sin tocar el hilo principal */
     svg {
       display: block;
       width: 100%;
       height: 100%;
       overflow: visible;
+      will-change: transform;
+      animation: giro 120s linear infinite;
+    }
+    @keyframes giro {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      svg {
+        animation: none;
+      }
     }
     line {
       stroke: var(--acento);
@@ -57,28 +69,6 @@ function rayos(cantidad: number, radioInicial: number, radioFinal: number): Rayo
   `,
 })
 export class SolComponent {
-  private readonly grupo = viewChild.required<ElementRef<SVGGElement>>('rayos');
-
   /* Desde el centro (0) para que no quede un disco vacío; exterior mayor que la vista para llegar a las esquinas */
   protected readonly lineas = rayos(48, 0, 170);
-
-  constructor() {
-    const destruir = inject(DestroyRef);
-    afterNextRender(() => {
-      if (reducirMovimiento()) return;
-      const el = this.grupo().nativeElement;
-      const inicio = performance.now();
-      let frame = 0;
-      /* Giro explícito alrededor de (0, 0): el centro del cuadro, donde está la camisa */
-      const paso = (ahora: number) => {
-        const grados = (((ahora - inicio) / VUELTA_MS) * 360) % 360;
-        el.setAttribute('transform', `rotate(${grados.toFixed(3)} 0 0)`);
-        frame = requestAnimationFrame(paso);
-      };
-      frame = requestAnimationFrame(paso);
-      destruir.onDestroy(() => cancelAnimationFrame(frame));
-    });
-  }
 }
-
-const VUELTA_MS = 120000;

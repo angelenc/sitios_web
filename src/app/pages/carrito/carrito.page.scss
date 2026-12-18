@@ -1,0 +1,143 @@
+:host {
+  display: block;
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1.25rem, 5vw, 4rem) 4rem;
+}
+.titulo {
+  margin: 0 0 1.5rem;
+  font: 400 clamp(2.4rem, 5vw, 3.6rem) / 1 var(--serif);
+}
+.disposicion {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .disposicion {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+.lista {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lista li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.9rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+}
+.lista img {
+  width: 72px;
+  height: 90px;
+  object-fit: contain;
+}
+.datos h2 {
+  margin: 0 0 0.2rem;
+  font: 400 1.4rem/1.1 var(--serif);
+}
+.datos p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tinta-2);
+}
+.datos .colores {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--tinta);
+}
+.datos .subtotal {
+  margin-top: 0.3rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.quitar {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: transparent;
+  font: 600 0.85rem/1 var(--sans);
+  cursor: pointer;
+}
+.quitar:hover {
+  background: var(--papel-2);
+}
+.tarjeta-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  box-shadow: var(--sombra-tarjeta);
+}
+.tarjeta-form h2 {
+  margin: 0;
+  font: 400 1.8rem/1 var(--serif);
+}
+.resumen {
+  margin: 0;
+  color: var(--tinta-2);
+}
+.confirmacion {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #1f6b3a;
+  border-radius: var(--radio);
+  background: #eef7f0;
+}
+.confirmacion h2 {
+  margin: 0.2rem 0 0.6rem;
+  font: 400 1.8rem/1.1 var(--serif);
+}
+.confirmacion ul {
+  margin: 0 0 0.6rem;
+  padding-left: 1.1rem;
+}
+.kicker {
+  margin: 0;
+  font: 500 0.72rem/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1f6b3a;
+}
+.nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--tinta-2);
+}
+.vacio {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding: 3rem 0;
+  color: var(--tinta-2);
+}
+@media (max-width: 520px) {
+  .lista li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .quitar {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+.talla-item label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.talla-item select {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: #fbf8f2;
+  font: 600 0.9rem/1 var(--sans);
+}
+

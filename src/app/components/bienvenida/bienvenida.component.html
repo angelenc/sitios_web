@@ -1,0 +1,55 @@
+<div class="cortinas" aria-hidden="true">
+  @for (i of cortinas; track i) {
+    <i [style.--i]="i" (transitionend)="fin($event, i)"></i>
+  }
+</div>
+<div #resplandor class="resplandor" aria-hidden="true"></div>
+
+<div class="contenido">
+  <header class="barra aparece" style="--d: 100">
+    <span class="logo">
+      <span class="marca">Uni <b>+</b></span>
+      <span class="marca-sub mono">camisería</span>
+    </span>
+    <div class="menu">
+      <nav aria-label="Menú de bienvenida">
+        <button type="button" (click)="entrar()">Catálogo</button>
+        <button type="button" (click)="entrar(undefined, '/clientes')">Clientes</button>
+      </nav>
+      <button type="button" class="cotizar" (click)="entrar('modelos')">Cotizar</button>
+      <button type="button" class="pedido" (click)="entrar(undefined, '/carrito')">Levantar pedido</button>
+    </div>
+  </header>
+
+  <div class="centro">
+    <div class="texto-col">
+      <p class="mono aparece" style="--d: 250">Catálogo Uni + 2024 · Playeras polo</p>
+      <h2>
+        <span class="linea"><span style="--d: 350">Qué gusto</span></span>
+        <span class="linea"><span style="--d: 480">verte <em>por aquí</em>.</span></span>
+      </h2>
+      <p class="texto aparece" style="--d: 750">
+        Este es nuestro catálogo de playeras polo para equipos y empresas. Tómate tu tiempo: aquí puedes ver cada prenda, probar sus colores y pedir tu cotización sin compromiso.
+      </p>
+      <div class="acciones aparece" style="--d: 900">
+        <button #entrada type="button" class="entrar" appImantar (click)="entrar()">Entrar al catálogo <span aria-hidden="true">→</span></button>
+        <button type="button" class="secundaria" (click)="entrar('como-cotizar')">Cómo cotizar</button>
+      </div>
+      <ul class="datos aparece" style="--d: 1050" aria-label="Lo que encontrarás">
+        <li><b>{{ modelos }} modelos</b><span>polo para hombre y mujer</span></li>
+        <li><b>Piqué y dry fit</b><span>tela y colores a tu gusto</span></li>
+        <li><b>Tallas 28 a 48</b><span>hombre; XCH a XXXG en mujer</span></li>
+        <li><b>Bordado incluido</b><span>cotización directa a tu correo</span></li>
+      </ul>
+    </div>
+
+    @if (polo) {
+      <figure class="escena aparece" style="--d: 600">
+        <img [src]="polo.recorte" [alt]="'Playera polo ' + polo.nombre" width="640" height="720" fetchpriority="high" />
+        <figcaption class="mono">{{ polo.nombre }} · {{ polo.material }}</figcaption>
+      </figure>
+    }
+  </div>
+
+  <p class="mono pista aparece" style="--d: 1200">O desplázate hacia abajo</p>
+</div>

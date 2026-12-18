@@ -1,0 +1,12 @@
+.campos {
+  display: grid;
+  gap: 1rem;
+}
+.campo small {
+  font-weight: 500;
+}
+.contador {
+  justify-self: end;
+  font: 500 0.72rem/1 var(--mono);
+  color: var(--tinta-3);
+}

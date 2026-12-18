@@ -75,6 +75,66 @@ function playera(nombre: string, tela: Tela, genero: Genero, sin: readonly strin
   };
 }
 
+/**
+ * Equipo alimenticio (Sección 3 del catálogo, páginas 36 a 39). Mismo esquema que los polos: recorte propio en
+ * public/alimenticio-recorte/<clave>.webp y mapa de zonas en public/alimenticio-mascaras/<clave>.png
+ * (scripts/recortar_alimenticio.py y scripts/generar_mascaras_alimenticio.py). La tela que se pinta (zona cuerpo) es:
+ * toda la filipina Baki, el delantal Premon, la falda negra del mandil Service y el mandil Simter. Se conservan la
+ * camisa de lunares del maniquí, el chaleco gris del Service, los vivos, botones y bordados y las franjas.
+ * El catálogo no trae tela ni precio de la filipina: solo la mezcla 50/50.
+ */
+function alimenticia(
+  clave: string,
+  nombre: string,
+  corte: 'filipina' | 'delantal' | 'mandil',
+  material: string,
+  descripcion: string,
+  palabras: string,
+  sin: string,
+): Producto {
+  return {
+    slug: `${corte}-${clave}`,
+    nombre,
+    corte,
+    categoria: 'Equipo alimenticio',
+    genero: 'Unisex',
+    material,
+    descripcion,
+    palabrasClave: `equipo alimenticio cocina restaurante ${clave} ${palabras}`,
+    foto: `/alimenticio/${clave}.jpg`,
+    recorte: `/alimenticio-recorte/${clave}.webp`,
+    capas: CAPAS_POLO,
+    tallas: [...TALLAS_HOMBRE, ...TALLAS_MUJER],
+    colores: COLORES.filter((c) => c.nombre !== sin),
+  };
+}
+
+/**
+ * Camisas Oxford (Sección 1 del catálogo, páginas 17 a 20). Mismo esquema que los polos: recorte propio en
+ * public/camisas-recorte/<clave>.webp y mapa de zonas en public/camisas-mascaras/<clave>.png
+ * (scripts/recortar_camisas.py y scripts/generar_mascaras_camisas.py). La tela que se pinta (zona cuerpo) es toda la
+ * camisa en Taurus, Elegant y Vermun, y los paneles negros (con cuello y puños) en Imperial. Se conservan el interior
+ * azul marino del cuello, el bordado, los botones blancos de Elegant y Vermun y, en Imperial, el canesú blanco y los
+ * paneles rojos. Como en las playeras, el catálogo trae las dos tablas de tallas y ningún precio.
+ */
+function camisa(clave: string, nombre: string, manga: string, sin: readonly string[] = []): Producto {
+  return {
+    slug: `camisa-${clave}`,
+    nombre: `Camisa ${nombre}`,
+    corte: 'camisa',
+    categoria: 'Camisas',
+    genero: 'Unisex',
+    material: 'Tela Oxford · 60% poliéster 40% algodón',
+    descripcion: `Camisa Oxford de manga ${manga} con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.`,
+    palabrasClave: `camisa oxford ${clave} manga ${manga} vestir oficina`,
+    foto: `/camisas/${clave}.jpg`,
+    recorte: `/camisas-recorte/${clave}.webp`,
+    capas: CAPAS_POLO,
+    tallas: [...TALLAS_HOMBRE, ...TALLAS_MUJER],
+    colores: COLORES.filter((c) => !sin.includes(c.nombre)),
+  };
+}
+
 // Modelos de las páginas 2 a 16 (Camisas y playeras) y 69 y 70 (Prendas escolares) del catálogo.
 // Género según el corte de cada foto del catálogo: Activ, Mariner y Uros son entalladas (de mujer).
 export const PRODUCTOS: Producto[] = [
@@ -95,4 +155,20 @@ export const PRODUCTOS: Producto[] = [
   playera('Ardey', 'Pique', 'Hombre', ['Rojo']),
   playera('Payis', 'Pique', 'Hombre', ['Negro']),
   playera('Stuk', 'Pique', 'Hombre', ['Negro']),
+  camisa('taurus', 'Taurus', 'larga'),
+  camisa('elegant', 'Elegant', 'larga'),
+  camisa('imperial', 'Imperial', 'corta', ['Negro']),
+  camisa('vermun', 'Vermun', 'larga'),
+  alimenticia('baki', 'Filipina Chef Baki', 'filipina', '50% poliéster 50% algodón',
+    'Filipina chef con botonadura doble, manga larga y 3/4, y 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
+    'filipina chef cocinero', 'Negro'),
+  alimenticia('premon', 'Delantal Premon', 'delantal', 'Tela Gabardina · 50% poliéster 50% algodón',
+    'Delantal corto de gabardina con bolsillos y 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
+    'delantal gabardina mesero', 'Rojo'),
+  alimenticia('service', 'Mandil Completo Service', 'mandil', 'Tela Pique · 50% poliéster 50% algodón',
+    'Mandil completo con chaleco y falda, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
+    'mandil completo chaleco pique mesero', 'Negro'),
+  alimenticia('simter', 'Mandil Completo Simter', 'mandil', 'Tela Pique · 50% poliéster 50% algodón',
+    'Mandil completo con peto y bolsillo, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
+    'mandil completo peto pique mesero', 'Negro'),
 ];

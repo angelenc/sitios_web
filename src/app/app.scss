@@ -22,8 +22,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem clamp(1.25rem, 5vw, 4rem);
-  background: rgb(243 238 230 / 0.78);
-  backdrop-filter: blur(14px) saturate(1.2);
+  background: rgb(243 238 230 / 0.95);
   border-bottom: 1px solid var(--linea);
 }
 
@@ -82,7 +81,7 @@
     color: var(--tinta);
   }
   &.activo {
-    background: var(--tinta);
+    background: var(--pavo-profundo);
     color: var(--papel);
   }
 }
@@ -92,18 +91,65 @@
   align-items: center;
   gap: 0.75rem;
 }
-.cotizar {
+.carrito {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: var(--papel-2);
+  color: var(--tinta);
+  transition:
+    background 0.3s var(--ease),
+    color 0.3s var(--ease),
+    scale 0.15s var(--ease);
+
+  &:hover {
+    background: var(--losa-2);
+  }
+  &:active {
+    scale: 0.96;
+  }
+  &.activo {
+    background: var(--pavo-profundo);
+    color: var(--papel);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 3px;
+  }
+}
+.carrito-n {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--acento);
+  color: var(--acento-ink);
+  font: 700 0.7rem/1 var(--sans);
+}
+.cotizar,
+.pedido {
   padding: 0.65rem 1.25rem;
   font-size: 0.9rem;
   text-decoration: none;
 }
 @media (max-width: 520px) {
-  .cotizar {
-    display: none; /* en móvil el catálogo ya abre con los modelos a mano */
+  .cotizar,
+  .pedido {
+    display: none; /* en móvil el catálogo ya abre con los modelos a mano y el carrito tiene su botón */
   }
 }
 
 .pie {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
   display: grid;
   grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
   gap: 2.5rem clamp(1.5rem, 4vw, 4rem);

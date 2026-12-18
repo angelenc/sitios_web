@@ -1,0 +1,270 @@
+<section class="hero">
+  <div class="hero-texto">
+    <p class="kicker reveal" style="--i: 0">Catálogo Uni + 2024 · Playeras polo</p>
+    <h1 class="titular">
+      <app-escribir [texto]="titular" [velocidad]="42" [retraso]="350" />
+    </h1>
+    <p class="lead reveal" style="--i: 2">
+      Elige modelo, prueba sus colores y cotiza. Tallas de la 28 a la XXXG en cada modelo.
+    </p>
+    <div class="acciones reveal" style="--i: 3">
+      <a class="boton principal" routerLink="/" fragment="modelos">Ver los {{ modelos }} modelos</a>
+      <a class="boton secundario" routerLink="/" fragment="como-cotizar">Cómo cotizar</a>
+    </div>
+    <ul class="garantias reveal" style="--i: 4">
+      <li>1 bordado incluido</li>
+      <li>Hombre 28–48 · Mujer XCH–XXXG</li>
+      <li>Copia de tu cotización por correo</li>
+    </ul>
+
+  </div>
+
+  <div class="hero-escena">
+    <a class="destacado" [routerLink]="['/producto', destacado().slug]" [attr.aria-label]="'Ver ' + destacado().nombre">
+      <!-- Fuera del bucle: el sol no se recrea al rotar la prenda, así sus rayos no saltan -->
+      <app-sol />
+      <span class="parche" aria-hidden="true"><span class="parche-num">1</span><span>bordado</span><span>incluido</span></span>
+      @for (p of [destacado()]; track p.slug) {
+        @if (p.recorte; as recorte) {
+          <app-prenda-recortada [src]="recorte" [class.oculto]="ocultando()" />
+          <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.material" [dato]="p.colores.length + ' colores'" [class.oculto]="ocultando()" />
+        }
+      }
+    </a>
+  </div>
+</section>
+
+<section class="banda" aria-label="Cifras del catálogo">
+  <div class="cifras">
+    <div class="cifra">
+      <app-contador class="neon" [valor]="modelos" />
+      <p>modelos de polo</p>
+    </div>
+    <div class="cifra">
+      <app-contador class="neon" [valor]="tallas" />
+      <p>tallas, de la 28 a la XXXG</p>
+    </div>
+    <div class="cifra">
+      <app-contador class="neon" [valor]="colores" />
+      <p>colores disponibles</p>
+    </div>
+    <div class="cifra">
+      <app-contador class="neon" [valor]="1" />
+      <p>bordado incluido</p>
+    </div>
+  </div>
+  <p class="manifiesto">Hecho para <span class="neon">durar</span>.</p>
+</section>
+
+<section class="materiales" id="materiales" aria-labelledby="materiales-titulo">
+  <p class="etiqueta-seccion">01 — Materiales</p>
+  <h2 id="materiales-titulo" class="visualmente-oculto">Materiales</h2>
+  <p class="kinetica">
+    <span class="previo">Hecho con</span>
+    <app-cinetica [palabras]="palabrasMateriales" />
+  </p>
+  <div class="telas">
+    @for (t of telas; track t.nombre) {
+      <article class="tela">
+        <header>
+          <h3>{{ t.nombre }}</h3>
+          <span class="tela-conteo">{{ t.modelos.length }} {{ t.modelos.length === 1 ? 'modelo' : 'modelos' }}</span>
+        </header>
+        <p>{{ t.texto }}</p>
+        <dl>
+          <div><dt>Composición</dt><dd>50% poliéster · 50% algodón</dd></div>
+          <div><dt>Ideal para</dt><dd>{{ t.uso }}</dd></div>
+        </dl>
+        <ul class="tela-modelos" [attr.aria-label]="'Modelos en ' + t.nombre">
+          @for (p of t.modelos; track p.slug) {
+            <li><a [routerLink]="['/producto', p.slug]">{{ p.nombre.replace('Playera Polo ', '') }}</a></li>
+          }
+        </ul>
+      </article>
+    }
+  </div>
+</section>
+
+<section class="pasos" id="como-cotizar" aria-labelledby="pasos-titulo">
+  <p class="etiqueta-seccion">02 — Cómo cotizar</p>
+  <h2 id="pasos-titulo" class="pasos-titulo">3 pasos, sin prisa.</h2>
+  <ol class="lista-pasos">
+    <li style="--i: 0">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path pathLength="1" d="M8 6 L3 9 L5 13 L7 12 L7 21 L17 21 L17 12 L19 13 L21 9 L16 6 Q12 9 8 6 Z" />
+      </svg>
+      <h3>Elige modelo y color</h3>
+      <p>Mira la prenda y sus colores disponibles.</p>
+    </li>
+    <li style="--i: 1">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path pathLength="1" d="M3 17 L17 3 L21 7 L7 21 Z M7 13 L9 15 M10 10 L12 12 M13 7 L15 9" />
+      </svg>
+      <h3>Elige tu talla</h3>
+      <p>Numérica de la 28 a la 48, o por letra de XCH a XXXG.</p>
+    </li>
+    <li style="--i: 2">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path pathLength="1" d="M3 6 H21 V18 H3 Z M3 6 L12 13 L21 6" />
+      </svg>
+      <h3>Cotiza en un clic</h3>
+      <p>Te llega una copia de tu cotización y el equipo la revisa.</p>
+    </li>
+  </ol>
+</section>
+
+<div class="cinta" aria-hidden="true">
+  <div class="cinta-pista">
+    @for (m of materiales; track $index) {
+      <span>{{ m }}</span>
+    }
+    @for (m of materiales; track $index) {
+      <span>{{ m }}</span>
+    }
+  </div>
+</div>
+
+<section class="resultados" id="modelos" aria-live="polite">
+  <div class="cabecera-resultados">
+    <p class="etiqueta-seccion">03 — Modelos</p>
+    <p class="conteo">
+      {{ resultados().length }} {{ resultados().length === 1 ? 'prenda' : 'prendas' }}
+    </p>
+  </div>
+
+  <div class="barra">
+    <label class="buscador">
+      <span class="visualmente-oculto">Buscar prendas</span>
+      <input
+        type="search"
+        placeholder="Busca: camisa polo, lino, gabardina…"
+        autocomplete="off"
+        [value]="texto()"
+        (input)="texto.set(valor($event))"
+      />
+    </label>
+
+    <div class="filtros" role="group" aria-label="Filtrar por categoría">
+      @for (c of categorias; track c) {
+        <button
+          type="button"
+          class="chip"
+          [class.activo]="categoria() === c"
+          [attr.aria-pressed]="categoria() === c"
+          (click)="categoria.set(c)"
+        >
+          {{ c }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (resultados().length > 0) {
+    @for (g of grupos(); track g.clave) {
+    <div class="grupo-genero" [attr.aria-labelledby]="'grupo-' + g.clave">
+      <header class="grupo-cabecera">
+        <h2 [id]="'grupo-' + g.clave">{{ g.titulo }}</h2>
+        <span class="conteo">{{ g.prendas.length }} {{ g.prendas.length === 1 ? 'modelo' : 'modelos' }}</span>
+      </header>
+    <div class="rejilla">
+      @for (p of g.prendas; track p.slug; let i = $index) {
+        <article class="tarjeta" [style.--i]="i">
+          <a
+            class="vista"
+            [routerLink]="['/producto', p.slug]"
+            (pointermove)="foco($event)"
+            (pointerdown)="transicion.set(p.slug)"
+            (keydown.enter)="transicion.set(p.slug)"
+          >
+            @if (p.recorte; as recorte) {
+              <app-prenda-recortada
+                class="foto"
+                [src]="recorte"
+                [alt]="p.nombre"
+                [perezoso]="true"
+                [color]="colorActivo(p.slug)?.hex ?? null"
+            [capas]="p.capas ?? []"
+                [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
+              />
+            } @else {
+              <img
+                class="foto"
+                [src]="p.foto"
+                [alt]="p.nombre"
+                loading="lazy"
+                [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
+              />
+            }
+            @if (p.etiqueta) {
+              <span class="etiqueta">{{ p.etiqueta }}</span>
+            }
+            <span class="genero" [class.mujer]="p.genero === 'Mujer'">{{ p.genero }}</span>
+            <span class="sombra-suelo" aria-hidden="true"></span>
+          </a>
+
+          <div class="info">
+            <p class="ficha">N.º {{ (i + 1).toString().padStart(2, '0') }} · {{ p.categoria === 'Polos' ? 'Polo de ' + p.genero.toLowerCase() : p.categoria }}</p>
+            <h3>{{ p.nombre }}</h3>
+            <p class="material">{{ p.material }}</p>
+
+            <div class="colores" role="group" [attr.aria-label]="'Colores de ' + p.nombre">
+              @if (p.recorte) {
+                <button
+                  type="button"
+                  class="selector-color"
+                  [class.activo]="!colorActivo(p.slug)"
+                  aria-label="Predeterminado"
+                  [attr.aria-pressed]="!colorActivo(p.slug)"
+                  title="Predeterminado: diseño original"
+                  (click)="restablecer(p.slug)"
+                >
+                  <span class="punto original" aria-hidden="true"></span>
+                </button>
+              }
+              @for (c of p.colores; track c.nombre) {
+                @if (p.recorte) {
+                  <button
+                    type="button"
+                    class="selector-color"
+                    [class.activo]="colorActivo(p.slug)?.nombre === c.nombre"
+                    [attr.aria-label]="c.nombre"
+                    [attr.aria-pressed]="colorActivo(p.slug)?.nombre === c.nombre"
+                    [title]="c.nombre"
+                    (click)="elegirColor(p.slug, c)"
+                  >
+                    <span class="punto" [style.background]="c.hex" aria-hidden="true"></span>
+                  </button>
+                } @else {
+                  <span class="punto" role="img" [style.background]="c.hex" [attr.aria-label]="c.nombre" [title]="c.nombre"></span>
+                }
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+    </div>
+    }
+  } @else {
+    <div class="vacio">
+      <p>No encontramos prendas para “{{ texto() }}”.</p>
+      <button type="button" class="boton secundario" (click)="limpiar()">Limpiar búsqueda</button>
+    </div>
+  }
+</section>
+
+<section class="faq" id="preguntas" aria-labelledby="faq-titulo">
+  <div class="faq-intro">
+    <p class="etiqueta-seccion">04 — Preguntas frecuentes</p>
+    <h2 id="faq-titulo" class="pasos-titulo">Lo que todos preguntan.</h2>
+    <p class="nota">Cada cotización llega también al equipo de servicio, que la revisa contigo.</p>
+  </div>
+  <div class="faq-lista">
+    @for (f of preguntas; track f.p) {
+      <details>
+        <summary>{{ f.p }}</summary>
+        <p>{{ f.r }}</p>
+      </details>
+    }
+  </div>
+</section>

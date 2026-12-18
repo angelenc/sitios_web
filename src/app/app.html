@@ -1,7 +1,7 @@
 <a class="saltar" href="#principal">Saltar al contenido</a>
 
 <header class="cabecera" [attr.inert]="bienvenida() ? '' : null">
-  <a routerLink="/" class="marca" aria-label="Uni +, ir al inicio">
+  <a routerLink="/" class="marca" aria-label="Uni +, volver a la bienvenida" (click)="mostrarBienvenida()">
     <span class="marca-nombre">Uni +</span>
     <span class="marca-sub">camisería</span>
   </a>
@@ -11,6 +11,22 @@
       <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Catálogo</a>
       <a routerLink="/clientes" routerLinkActive="activo">Clientes</a>
     </nav>
+    <a
+      class="carrito"
+      routerLink="/carrito"
+      routerLinkActive="activo"
+      [attr.aria-label]="'Carrito: ' + carrito.prendas() + (carrito.prendas() === 1 ? ' prenda, ' : ' prendas, ') + carrito.piezas() + (carrito.piezas() === 1 ? ' pieza' : ' piezas')"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 4h2.2l2 11h10.6l2-8H6.2" />
+        <circle cx="9.5" cy="19" r="1.4" />
+        <circle cx="17" cy="19" r="1.4" />
+      </svg>
+      @if (carrito.prendas() > 0) {
+        <span class="carrito-n" aria-hidden="true">{{ carrito.prendas() }}</span>
+      }
+    </a>
+    <a class="boton secundario pedido" routerLink="/carrito">Levantar pedido</a>
     <a class="boton principal cotizar" routerLink="/" fragment="modelos">Cotizar</a>
   </div>
 </header>
@@ -49,5 +65,7 @@
 </footer>
 
 @if (bienvenida()) {
-  <app-welcome-panel (entrando)="entrando.set(true)" (cerrada)="cerrarBienvenida()" />
+  <app-bienvenida (entrando)="entrando.set(true)" (cerrada)="cerrarBienvenida()" />
 }
+
+<app-aviso />

@@ -4,7 +4,7 @@ import { LogosMedidos, medirLogos, pintarLogos } from './logos';
 /**
  * Vista previa de variantes de color sobre el recorte real de la playera, pintada por capas.
  *
- * Cada recorte tiene un mapa de zonas (public/polos-mascaras/<clave>.png): cuello con tapeta, cuerpo, mangas,
+ * Cada recorte tiene un mapa de zonas (public/<carpeta>-mascaras/<clave>.png): cuello con tapeta, cuerpo, mangas,
  * detalles de otro tono y logos/botones, un valor por píxel y sin antialias. Cada capa toma su color según la
  * variante. En una capa pintada NO se mezcla nada de la foto: el píxel se reemplaza por color × luz, donde la
  * luz sale solo de la luminancia de la foto. Así no queda rastro del tono original ni del color anterior.
@@ -320,7 +320,7 @@ const variantes = new Map<string, Promise<string>>();
 
 /** Ruta del mapa de zonas de un recorte. */
 export function mapaDe(src: string): string {
-  return src.replace('/polos-recorte/', '/polos-mascaras/').replace(/\.(webp|png)$/, '.png');
+  return src.replace('-recorte/', '-mascaras/').replace(/\.(webp|png)$/, '.png');
 }
 
 /** Color de una capa en la variante `hex`; null = conserva la foto. */

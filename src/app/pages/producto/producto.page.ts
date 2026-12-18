@@ -1,762 +1,100 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
+import { Router, RouterLink } from '@angular/router';
+import { CamposClienteComponent } from '../../components/campos-cliente/campos-cliente.component';
 import { TercioInferiorComponent } from '../../components/motion/tercio-inferior.component';
+import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
 import { ImantarDirective } from '../../directives/imantar.directive';
-import { Producto } from '../../models/producto.model';
+import { Cotizacion } from '../../models/pedido.model';
+import { ColorProducto, Producto, TIPO_CORTE } from '../../models/producto.model';
+import { AvisoService } from '../../services/aviso.service';
+import { CarritoService } from '../../services/carrito.service';
 import { CatalogoService } from '../../services/catalogo.service';
-import { ColorProducto } from '../../models/producto.model';
-import { CORREO_SERVICIO, ClientesService, Cotizacion } from '../../services/clientes.service';
+import { ClientesService } from '../../services/clientes.service';
+import { CORREO_PRUEBA, mensajeDeError } from '../../utils/api';
+import { COLOR_ORIGINAL, detalleLineas, piezasDeColor } from '../../utils/colores';
+import { Reparto } from '../../utils/reparto';
+import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
+
+const MAX_PIEZAS = 1000;
+
+/** Una fila del reparto: el color original o uno de los colores de la prenda. */
+interface FilaColor {
+  /** Nombre del color en la API. */
+  nombre: string;
+  etiqueta: string;
+  hex: string | null;
+}
 
 @Component({
   selector: 'app-producto',
-  imports: [ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective],
-  template: `
-    @if (producto(); as p) {
-      <nav class="migas" aria-label="Ruta">
-        <a routerLink="/">Catálogo</a>
-        <span aria-hidden="true">/</span>
-        <span>{{ p.nombre }}</span>
-      </nav>
-
-      <div class="detalle">
-        <section class="galeria" aria-label="Imagen del producto">
-          <div class="escena" (pointermove)="inclinar($event)" (pointerleave)="reiniciarInclinacion($event)">
-            @if (p.recorte; as recorte) {
-              <app-prenda-recortada
-                [src]="recorte"
-                [alt]="p.nombre"
-                [color]="colorActivo(p.slug)?.hex ?? null"
-                [capas]="p.capas ?? []"
-                [variantes]="hexes()"
-                [style.view-transition-name]="'prenda-' + p.slug"
-              />
-            }
-            <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
-
-            <span class="vista-color" aria-live="polite">
-              <span class="punto" [style.background]="colorActivo(p.slug)?.hex ?? null" [class.original]="!colorActivo(p.slug)" aria-hidden="true"></span>
-              {{ colorActivo(p.slug)?.nombre ?? 'Color original' }}
-            </span>
-          </div>
-
-          <ul class="ventajas">
-            <li><strong>1 bordado</strong><span>incluido en cada playera</span></li>
-            <li><strong>Vista real</strong><span>la tela se tiñe con su luz y pliegues</span></li>
-            <li><strong>Copia por correo</strong><span>de tu cotización al instante</span></li>
-          </ul>
-        </section>
-
-        <section class="info">
-          <p class="marca">Uni + · {{ p.categoria }} · {{ p.genero }}</p>
-          <h1 class="titulo">{{ p.nombre }}</h1>
-          <p class="material">{{ p.material }}</p>
-          <p class="descripcion">{{ p.descripcion }}</p>
-
-          <fieldset class="grupo">
-            <legend>Colores disponibles <span class="valor">{{ colorActivo(p.slug)?.nombre ?? 'Original' }}</span></legend>
-            <ul class="colores">
-              <li>
-                <button
-                  type="button"
-                  class="color predeterminado"
-                  [class.activo]="!colorActivo(p.slug)"
-                  [attr.aria-pressed]="!colorActivo(p.slug)"
-                  title="Volver al diseño original de la camisa"
-                  (click)="restablecer()"
-                >
-                  <span class="punto original" aria-hidden="true"></span>
-                  Predeterminado
-                </button>
-              </li>
-              @for (c of p.colores; track c.nombre) {
-                <li>
-                  <button
-                    type="button"
-                    class="color"
-                    [class.activo]="colorActivo(p.slug)?.nombre === c.nombre"
-                    [attr.aria-pressed]="colorActivo(p.slug)?.nombre === c.nombre"
-                    (click)="elegirColor(p.slug, c)"
-                  >
-                    <span class="punto" [style.background]="c.hex" aria-hidden="true"></span>
-                    {{ c.nombre }}
-                  </button>
-                </li>
-              }
-            </ul>
-          </fieldset>
-
-          <form class="formulario" [formGroup]="form" (ngSubmit)="solicitar()" novalidate>
-            <fieldset class="grupo">
-              <legend>Talla <span class="valor">{{ form.controls.talla.value || 'elige una' }}</span></legend>
-              @if (numericas(p).length) {
-                <div class="tallas" role="radiogroup" aria-label="Talla de hombre">
-                  @for (t of numericas(p); track t) {
-                    <label class="talla">
-                      <input type="radio" formControlName="talla" [value]="t" />
-                      <span>{{ t }}</span>
-                    </label>
-                  }
-                </div>
-              }
-              @if (letras(p).length) {
-                <div class="tallas" role="radiogroup" aria-label="Talla de mujer">
-                  @for (t of letras(p); track t) {
-                    <label class="talla">
-                      <input type="radio" formControlName="talla" [value]="t" />
-                      <span>{{ t }}</span>
-                    </label>
-                  }
-                </div>
-              }
-              @if (error(form.controls.talla)) {
-                <p class="error">Elige una talla.</p>
-              }
-            </fieldset>
-
-            <div class="campos">
-              <label class="campo">
-                <span>Nombre completo</span>
-                <input formControlName="nombre" autocomplete="name" />
-                @if (error(form.controls.nombre)) {
-                  <small class="error">Escribe tu nombre (mínimo 3 letras).</small>
-                }
-              </label>
-
-              <label class="campo">
-                <span>Correo</span>
-                <input type="email" formControlName="correo" autocomplete="email" />
-                @if (error(form.controls.correo)) {
-                  <small class="error">Escribe un correo válido.</small>
-                }
-              </label>
-
-              <label class="campo">
-                <span>Dirección de envío</span>
-                <textarea formControlName="direccion" rows="2" autocomplete="street-address"></textarea>
-                @if (error(form.controls.direccion)) {
-                  <small class="error">La dirección debe tener al menos 8 caracteres.</small>
-                }
-              </label>
-            </div>
-
-            <button type="submit" class="boton principal ancho" appImantar [disabled]="enviando()">
-              {{ enviando() ? 'Enviando cotización…' : 'Cotizar' }}
-            </button>
-          </form>
-
-          @if (confirmada(); as c) {
-            <div class="confirmacion" role="status">
-              <p class="kicker">Cotización {{ c.id }}</p>
-              <h2>Listo, {{ c.cliente.nombre }}. Tu solicitud está en camino.</h2>
-              <p>{{ c.producto }} · talla {{ c.talla }}</p>
-              <p class="nota">Enviamos una copia a {{ c.copiaA }}.</p>
-            </div>
-          }
-
-          <section class="detalles" aria-labelledby="detalles-titulo">
-            <h2 id="detalles-titulo">Detalles del producto</h2>
-            <dl>
-              <dt>Material</dt>
-              <dd>{{ p.material }}</dd>
-              <dt>Tipo</dt>
-              <dd>{{ p.corte === 'polo' ? 'Playera polo' : p.corte }}</dd>
-              <dt>Corte</dt>
-              <dd>{{ p.genero }}</dd>
-              <dt>Tallas</dt>
-              <dd>{{ p.genero === 'Hombre' ? '28 a 48' : 'XCH a XXXG' }}</dd>
-              <dt>Bordado</dt>
-              <dd>1 incluido</dd>
-            </dl>
-          </section>
-        </section>
-      </div>
-
-      <section class="otros" aria-labelledby="otros-titulo">
-        <div class="otros-cabecera">
-          <h2 id="otros-titulo">Otros modelos de {{ p.genero.toLowerCase() }}</h2>
-          <a routerLink="/" fragment="modelos">Ver todo el catálogo →</a>
-        </div>
-        <ul>
-          @for (o of otros(); track o.slug) {
-            <li>
-              <a [routerLink]="['/producto', o.slug]">
-                <span class="otro-foto"><img [src]="o.recorte ?? o.foto" [alt]="o.nombre" loading="lazy" /></span>
-                <span class="otro-nombre">{{ o.nombre }}</span>
-                <span class="otro-material">{{ o.material }}</span>
-              </a>
-            </li>
-          }
-        </ul>
-      </section>
-
-      <dialog #aviso class="aviso" aria-labelledby="aviso-titulo">
-        <div class="aviso-cuerpo">
-          <h2 id="aviso-titulo">Antes de cotizar</h2>
-          <p>
-            Enviaremos tu solicitud de <strong>{{ p.nombre }}</strong>, talla
-            <strong>{{ form.controls.talla.value }}</strong>, con tu nombre, correo y dirección.
-          </p>
-          <p class="nota">
-            Se enviará una copia a nuestro equipo de servicio ({{ servicio }}). Revisa que tus datos estén bien.
-          </p>
-          <div class="acciones">
-            <button type="button" class="boton secundario" (click)="cerrarAviso()">Revisar</button>
-            <button type="button" class="boton principal" (click)="confirmar(p)">Acepto y cotizar</button>
-          </div>
-        </div>
-      </dialog>
-    } @else {
-      <p class="vacio">No encontramos esa prenda. <a routerLink="/">Volver al catálogo</a></p>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 1.5rem clamp(1.25rem, 5vw, 4rem) 6rem;
-    }
-
-    .migas {
-      display: flex;
-      gap: 0.5rem;
-      font-size: 0.88rem;
-      color: var(--tinta-3);
-      margin-bottom: 1.5rem;
-    }
-    .migas a {
-      color: var(--tinta-2);
-      text-decoration: none;
-      border-bottom: 1px solid transparent;
-      transition: border-color 0.2s;
-    }
-    .migas a:hover {
-      border-color: currentColor;
-    }
-
-    .detalle {
-      display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-      gap: clamp(2rem, 4vw, 4rem);
-      align-items: start;
-    }
-    @media (max-width: 860px) {
-      .detalle {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Galería estilo tienda: miniaturas a la izquierda, imagen grande a la derecha */
-    .galeria {
-      position: sticky;
-      top: 6rem;
-    }
-    .escena {
-      position: relative;
-      border-radius: 24px;
-      min-height: 420px;
-      display: grid;
-      place-items: center;
-      background: radial-gradient(circle at 50% 32%, var(--tarjeta) 0%, var(--losa) 62%, var(--losa-2) 100%);
-      overflow: hidden;
-    }
-    /* Sin inclinación 3D: la prenda se queda quieta y una luz suave sigue al cursor */
-    .escena::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(
-        420px circle at calc((var(--rx, 0) + 0.5) * 100%) calc((var(--ry, 0) + 0.5) * 100%),
-        rgb(255 255 255 / 0.5),
-        transparent 70%
-      );
-      opacity: 0;
-      transition: opacity 0.4s ease;
-      pointer-events: none;
-    }
-    @media (hover: hover) and (pointer: fine) {
-      .escena:hover::before {
-        opacity: 1;
-      }
-    }
-    /* Pespunte alrededor de la escena: el mismo lenguaje de costura del catálogo */
-    .escena::after {
-      content: '';
-      position: absolute;
-      inset: 12px;
-      border: 1.5px dashed rgb(22 20 17 / 0.14);
-      border-radius: 16px;
-      pointer-events: none;
-    }
-    .escena app-prenda-recortada {
-      position: relative;
-      z-index: 1;
-      width: min(100%, 520px);
-    }
-    .escena app-tercio-inferior {
-      position: absolute;
-      left: 1rem;
-      right: 1rem;
-      bottom: 1rem;
-      z-index: 2;
-    }
-
-    .info {
-      display: grid;
-      gap: 1.25rem;
-    }
-    .marca {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--acento);
-      font-weight: 500;
-    }
-    .titulo {
-      font-family: var(--serif);
-      font-weight: 360;
-      font-size: clamp(2.2rem, 4vw, 3.2rem);
-      line-height: 1.05;
-      letter-spacing: -0.02em;
-      margin: 0;
-      animation: subir 0.45s var(--ease) both;
-    }
-    .material {
-      margin: 0;
-      color: var(--tinta-2);
-      font-weight: 600;
-    }
-    .descripcion {
-      margin: 0;
-      color: var(--tinta-2);
-      max-width: 56ch;
-    }
-
-    .grupo {
-      border: 0;
-      padding: 0;
-      margin: 0;
-      display: grid;
-      gap: 0.65rem;
-    }
-    legend {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: var(--tinta);
-      padding: 0;
-      margin-bottom: 0.4rem;
-    }
-    .valor {
-      font-weight: 500;
-      color: var(--tinta-2);
-      margin-left: 0.3rem;
-    }
-
-    /* Colores: al elegir uno, la vista previa muestra la playera en esa variante */
-    .colores {
-      list-style: none;
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      padding: 0;
-      margin: 0;
-    }
-    .color {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      min-height: 44px;
-      padding: 0.4rem 0.95rem 0.4rem 0.5rem;
-      border: 1px solid var(--linea);
-      border-radius: 999px;
-      background: var(--tarjeta);
-      font: inherit;
-      font-size: 0.88rem;
-      color: var(--tinta-2);
-      cursor: pointer;
-      transition:
-        border-color 0.2s ease,
-        background-color 0.2s ease,
-        transform 160ms var(--ease);
-    }
-    .color:active {
-      transform: scale(0.96);
-    }
-    @media (hover: hover) and (pointer: fine) {
-      .color:hover {
-        border-color: var(--tinta-3);
-      }
-    }
-    .color .punto {
-      transition: transform 0.3s var(--ease);
-    }
-    /* Muestra del botón Predeterminado: un círculo partido que sugiere "los colores de fábrica" */
-    .punto.original {
-      background: conic-gradient(var(--tinta) 0 50%, var(--tarjeta) 0 100%);
-    }
-    .color.activo .punto {
-      transform: scale(1.12);
-    }
-    .color.activo {
-      border-color: var(--tinta);
-      background: var(--papel-2);
-      color: var(--tinta);
-    }
-    .color:focus-visible {
-      outline: 2px solid var(--acento);
-      outline-offset: 2px;
-    }
-    .punto {
-      display: inline-block;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 1px solid rgb(22 19 15 / 0.2);
-    }
-
-    .formulario {
-      display: grid;
-      gap: 1.5rem;
-      padding-top: 1rem;
-      border-top: 1px solid var(--linea);
-    }
-    .tallas {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .talla {
-      position: relative;
-      cursor: pointer;
-    }
-    /* El radio queda oculto y sin eventos: la etiqueta recibe el clic y acciona el radio */
-    .talla input {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
-      pointer-events: none;
-      margin: 0;
-    }
-    .talla span {
-      display: grid;
-      place-items: center;
-      min-width: 3.4rem;
-      height: 2.7rem;
-      padding: 0 0.9rem;
-      border-radius: 12px;
-      border: 1px solid var(--linea);
-      background: var(--tarjeta);
-      font-family: var(--mono);
-      font-weight: 500;
-      font-size: 0.88rem;
-      font-variant-numeric: tabular-nums;
-      transition:
-        background-color 0.2s ease,
-        color 0.2s ease,
-        border-color 0.2s ease,
-        transform 160ms var(--ease);
-    }
-    .talla:active span {
-      transform: scale(0.95);
-    }
-    @media (hover: hover) and (pointer: fine) {
-      .talla:hover span {
-        border-color: var(--tinta);
-      }
-    }
-    .talla input:checked + span {
-      background: var(--tinta);
-      border-color: var(--tinta);
-      color: var(--papel);
-    }
-    .talla input:focus-visible + span {
-      outline: 2px solid var(--acento);
-      outline-offset: 3px;
-    }
-    .campos {
-      display: grid;
-      gap: 1rem;
-    }
-    .campo small {
-      font-weight: 500;
-    }
-    .ancho {
-      width: 100%;
-      padding: 1.05rem 1.75rem;
-      font-size: 1rem;
-      white-space: nowrap;
-    }
-
-    /* Color que se está viendo, sobre la escena */
-    .vista-color {
-      position: absolute;
-      top: 1rem;
-      left: 1rem;
-      z-index: 2;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 0.85rem 0.4rem 0.5rem;
-      border-radius: 999px;
-      background: rgb(250 247 242 / 0.85);
-      backdrop-filter: blur(8px);
-      box-shadow: 0 1px 0 var(--linea);
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--tinta-2);
-    }
-    .vista-color .punto {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
-    }
-    .vista-color .punto.original {
-      background: conic-gradient(var(--tinta) 0 50%, var(--tarjeta) 0);
-    }
-
-    .ventajas {
-      list-style: none;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.75rem;
-      padding: 0;
-      margin: 1rem 0 0;
-    }
-    .ventajas li {
-      display: grid;
-      gap: 0.2rem;
-      padding: 0.9rem 1rem;
-      border: 1px solid var(--linea);
-      border-radius: 14px;
-      background: var(--tarjeta);
-      font-size: 0.8rem;
-      color: var(--tinta-3);
-    }
-    .ventajas strong {
-      font-family: var(--serif);
-      font-weight: 400;
-      font-size: 1.2rem;
-      color: var(--tinta);
-    }
-    /* En móvil, fila compacta: no empuja el título y los colores fuera de la pantalla */
-    @media (max-width: 520px) {
-      .ventajas {
-        gap: 0.4rem;
-      }
-      .ventajas li {
-        padding: 0.6rem 0.65rem;
-        font-size: 0.68rem;
-        line-height: 1.3;
-      }
-      .ventajas strong {
-        font-size: 1rem;
-      }
-    }
-
-    /* ---------- Otros modelos ---------- */
-    .otros {
-      margin-top: clamp(3.5rem, 7vw, 6rem);
-      padding-top: 2rem;
-      border-top: 1px solid var(--linea);
-    }
-    .otros-cabecera {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .otros h2 {
-      font-size: clamp(1.8rem, 3vw, 2.6rem);
-    }
-    .otros-cabecera a {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--tinta);
-    }
-    .otros ul {
-      list-style: none;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1.25rem;
-      padding: 0;
-      margin: 0;
-    }
-    @media (max-width: 860px) {
-      .otros ul {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    .otros li a {
-      display: grid;
-      gap: 0.35rem;
-      text-decoration: none;
-      color: var(--tinta);
-    }
-    .otro-foto {
-      display: grid;
-      place-items: center;
-      aspect-ratio: 4 / 5;
-      padding: 12%;
-      border-radius: var(--radio);
-      background: radial-gradient(circle at 50% 35%, var(--tarjeta) 0%, var(--losa) 75%);
-      overflow: hidden;
-    }
-    .otro-foto img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      transition: transform 0.5s var(--ease);
-    }
-    @media (hover: hover) {
-      .otros li a:hover .otro-foto img {
-        transform: translateY(-4px) scale(1.03);
-      }
-    }
-    .otro-nombre {
-      margin-top: 0.4rem;
-      font-family: var(--serif);
-      font-size: 1.3rem;
-    }
-    .otro-material {
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--tinta-3);
-    }
-
-    .error {
-      color: #a33a1c;
-      font-size: 0.82rem;
-      margin: 0.3rem 0 0;
-      animation: subir 0.4s var(--ease) both;
-    }
-
-    .confirmacion {
-      border-radius: var(--radio);
-      background: var(--bosque);
-      color: var(--papel);
-      padding: 1.75rem;
-      animation: subir 0.6s var(--ease) both;
-    }
-    .confirmacion .kicker {
-      color: #e7a58a;
-    }
-    .confirmacion h2 {
-      font-size: 1.9rem;
-      margin: 0.4rem 0 0.6rem;
-    }
-    .confirmacion p {
-      margin: 0.25rem 0;
-    }
-    .nota {
-      font-size: 0.88rem;
-      color: var(--tinta-3);
-    }
-    .confirmacion .nota {
-      color: #cfd9d3;
-    }
-
-    .detalles {
-      border-top: 1px solid var(--linea);
-      padding-top: 1.25rem;
-    }
-    .detalles h2 {
-      font-size: 1.4rem;
-      margin: 0 0 0.75rem;
-    }
-    .detalles dl {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 0.5rem 1.5rem;
-      margin: 0;
-    }
-    .detalles dt {
-      font-weight: 600;
-      color: var(--tinta-2);
-    }
-    .detalles dd {
-      margin: 0;
-      color: var(--tinta-2);
-    }
-
-    .aviso {
-      border: 0;
-      border-radius: 24px;
-      padding: 0;
-      max-width: min(92vw, 480px);
-      background: #fbf8f2;
-      color: var(--tinta);
-      box-shadow: 0 40px 80px rgb(22 19 15 / 0.3);
-      animation: aparecer 0.28s var(--ease);
-    }
-    .aviso::backdrop {
-      background: rgb(22 19 15 / 0.45);
-      backdrop-filter: blur(4px);
-    }
-    .aviso-cuerpo {
-      padding: 2rem;
-      display: grid;
-      gap: 1rem;
-    }
-    .aviso-cuerpo h2 {
-      font-size: 2rem;
-      margin: 0;
-    }
-    .aviso-cuerpo p {
-      margin: 0;
-    }
-    .acciones {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      margin-top: 0.5rem;
-    }
-    @keyframes aparecer {
-      from {
-        opacity: 0;
-        transform: translateY(16px) scale(0.98);
-      }
-    }
-    .vacio {
-      padding: 4rem 0;
-      text-align: center;
-    }
-  `,
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective, CamposClienteComponent],
+  templateUrl: './producto.page.html',
+  styleUrl: './producto.page.scss',
 })
 export class ProductoPage {
   readonly slug = input.required<string>();
 
   private readonly catalogo = inject(CatalogoService);
   private readonly clientes = inject(ClientesService);
-  private readonly fb = inject(FormBuilder);
+  private readonly carrito = inject(CarritoService);
+  private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly notificacion = inject(AvisoService);
   private readonly aviso = viewChild<ElementRef<HTMLDialogElement>>('aviso');
+  private readonly confirmacion = viewChild<ElementRef<HTMLElement>>('confirmacion');
 
-  protected readonly servicio = CORREO_SERVICIO;
+  protected readonly destino = CORREO_PRUEBA;
+  protected readonly tipo = TIPO_CORTE;
+  protected readonly detalleLineas = detalleLineas;
+
+  // Prenda y precio
   protected readonly producto = computed(() => this.catalogo.porSlug(this.slug()));
+  protected readonly precio = computed(() => this.catalogo.precioDe(this.slug()));
   /** Colores de la prenda, para precargar todas sus variantes. */
   protected readonly hexes = computed(() => this.producto()?.colores.map((c) => c.hex) ?? []);
   /** Cuatro modelos más del mismo corte, empezando por los que siguen a este en el catálogo. */
   protected readonly otros = computed(() => {
     const p = this.producto();
     if (!p) return [];
-    const mismos = this.catalogo.productos.filter((o) => o.genero === p.genero);
+    const mismos = this.catalogo.productos.filter((o) => o.categoria === p.categoria && o.genero === p.genero);
     const i = mismos.indexOf(p);
     return [...mismos.slice(i + 1), ...mismos.slice(0, i)].slice(0, 4);
   });
-  protected readonly intentado = signal(false);
-  protected readonly enviando = signal(false);
-  /** Variante elegida y a qué producto pertenece, para no arrastrarla a otra prenda. */
+
+  // Color que se está viendo (y a qué producto pertenece, para no arrastrarlo a otra prenda)
   private readonly variante = signal<{ slug: string; color: ColorProducto } | null>(null);
+
+  // Piezas: el total del pedido y cómo se reparte entre colores
+  protected readonly cantidad = signal(1);
+  protected readonly reparto = new Reparto(this.cantidad);
+  /** Una fila por color: primero el original y luego los colores de la prenda. */
+  protected readonly filas = computed<FilaColor[]>(() => [
+    { nombre: COLOR_ORIGINAL, etiqueta: 'Predeterminado', hex: null },
+    ...(this.producto()?.colores ?? []).map((c) => ({ nombre: c.nombre, etiqueta: c.nombre, hex: c.hex })),
+  ]);
+
+  // Formularios: la talla y los datos del cliente
+  protected readonly form = inject(FormBuilder).nonNullable.group({ talla: ['', Validators.required] });
+  protected readonly cliente = crearFormCliente();
+
+  // Estado del envío
+  protected readonly intentado = signal(false);
+  /** Se intentó agregar al carrito: pide el reparto completo (la talla y los datos del cliente se piden en el carrito). */
+  protected readonly intentadoCarrito = signal(false);
+  protected readonly errorReparto = computed(() => (this.intentado() || this.intentadoCarrito()) && this.reparto.faltan() !== 0);
+  protected readonly enviando = signal(false);
+  /** Por qué falló el envío, para mostrarlo debajo del formulario y en el aviso. */
+  protected readonly errorEnvio = signal<string | null>(null);
+  protected readonly confirmada = signal<Cotizacion | null>(null);
+
+  /** Al abrir otra prenda se empieza de cero: una pieza, todas del color original. */
+  private readonly reinicio = effect(() => {
+    this.slug();
+    this.cantidad.set(1);
+    this.reparto.reiniciar();
+  });
 
   protected colorActivo(slug: string): ColorProducto | null {
     const v = this.variante();
@@ -765,21 +103,47 @@ export class ProductoPage {
 
   /** Vuelve a la prenda original si se pulsa el color ya elegido. */
   protected elegirColor(slug: string, color: ColorProducto): void {
-    const actual = this.colorActivo(slug);
-    this.variante.set(actual?.nombre === color.nombre ? null : { slug, color });
+    this.variante.set(this.colorActivo(slug)?.nombre === color.nombre ? null : { slug, color });
+    this.reparto.seguir(this.colorActivo(slug)?.nombre ?? COLOR_ORIGINAL);
   }
+
   /** Vuelve a la foto original de la camisa (su diseño y colores de fábrica). */
   protected restablecer(): void {
     this.variante.set(null);
+    this.reparto.seguir(COLOR_ORIGINAL);
   }
-  protected readonly confirmada = signal<Cotizacion | null>(null);
 
-  protected readonly form = this.fb.nonNullable.group({
-    talla: ['', Validators.required],
-    nombre: ['', [Validators.required, Validators.minLength(3)]],
-    correo: ['', [Validators.required, Validators.email]],
-    direccion: ['', [Validators.required, Validators.minLength(8)]],
-  });
+  /** Muestra la prenda en ese color; si solo hay un color repartido, las piezas se mudan a él. */
+  protected verColor(p: Producto, f: FilaColor): void {
+    const color = p.colores.find((c) => c.nombre === f.nombre);
+    this.variante.set(color ? { slug: p.slug, color } : null);
+    this.reparto.seguir(f.nombre);
+  }
+
+  protected cambiarCantidad(delta: number): void {
+    this.fijar(this.cantidad() + delta);
+  }
+
+  protected fijarCantidad(evento: Event): void {
+    this.fijar(Math.floor(Number((evento.target as HTMLInputElement).value)));
+  }
+
+  private fijar(valor: number): void {
+    this.cantidad.set(Number.isFinite(valor) ? Math.min(MAX_PIEZAS, Math.max(1, valor)) : 1);
+    this.reparto.ajustar(this.colorActivo(this.slug())?.nombre ?? COLOR_ORIGINAL);
+  }
+
+  /** "10 naranjas de 32": las piezas de ese color frente al total del pedido. */
+  protected contador(color: string): string {
+    return `${piezasDeColor(color, this.reparto.piezasDe(color))} de ${this.cantidad()}`;
+  }
+
+  protected resumenReparto(): string {
+    const { faltan, asignadas } = this.reparto;
+    const f = faltan();
+    if (f === 0) return `Todas asignadas: ${this.cantidad()} de ${this.cantidad()}`;
+    return `Asignadas ${asignadas()} de ${this.cantidad()} · ${f === 1 ? 'falta 1' : 'faltan ' + f} por asignar`;
+  }
 
   /** Tallas numéricas (28–48) y por letra (CH, M, G…) en filas separadas. */
   protected numericas(p: Producto): string[] {
@@ -796,24 +160,63 @@ export class ProductoPage {
 
   protected solicitar(): void {
     this.intentado.set(true);
-    if (this.form.invalid) {
+    const faltan = this.camposPendientes();
+    if (faltan.length > 0) {
       this.form.markAllAsTouched();
+      this.cliente.markAllAsTouched();
+      // Los errores quedan en los campos, que suelen estar fuera de la pantalla: se avisa y se lleva al primero
+      this.notificacion.mostrar(`Faltan datos para cotizar: ${faltan.join(', ')}.`, 'error');
+      setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
     }
     this.aviso()?.nativeElement.showModal();
   }
 
-  /** Inclina la imagen principal hacia el cursor y ubica el foco de luz. */
+  /** Lo que impide cotizar, con el nombre que ve el usuario en el formulario. */
+  private camposPendientes(): string[] {
+    const { nombre, correo, direccion } = this.cliente.controls;
+    return [
+      this.form.controls.talla.invalid ? 'talla' : '',
+      this.reparto.faltan() !== 0 ? 'reparto de piezas' : '',
+      nombre.invalid ? 'nombre' : '',
+      correo.invalid ? 'correo' : '',
+      direccion.invalid ? 'dirección' : '',
+    ].filter(Boolean);
+  }
+
+  /** Guarda la prenda en el carrito y va a verlo. La talla se puede dejar para elegirla en el carrito. */
+  protected agregarAlCarrito(p: Producto): void {
+    this.intentadoCarrito.set(true);
+    if (this.reparto.faltan() !== 0) return;
+    this.carrito.agregar({
+      slug: p.slug,
+      nombre: p.nombre,
+      talla: this.form.controls.talla.value,
+      lineas: this.reparto.lineas(),
+      cantidad: this.cantidad(),
+      imagen: p.recorte ?? p.foto,
+      precioUnitario: this.precio()?.final ?? null,
+    });
+    this.notificacion.mostrar('Agregado al carrito');
+    void this.router.navigateByUrl('/carrito');
+  }
+
+  private cuadroInclinacion = 0;
+
+  /** Inclina la imagen principal hacia el cursor y ubica el foco de luz, una vez por fotograma. */
   protected inclinar(evento: PointerEvent): void {
     const el = evento.currentTarget as HTMLElement;
-    const r = el.getBoundingClientRect();
-    const x = (evento.clientX - r.left) / r.width;
-    const y = (evento.clientY - r.top) / r.height;
-    el.style.setProperty('--rx', (x - 0.5).toFixed(3));
-    el.style.setProperty('--ry', (y - 0.5).toFixed(3));
+    const { clientX, clientY } = evento;
+    cancelAnimationFrame(this.cuadroInclinacion);
+    this.cuadroInclinacion = requestAnimationFrame(() => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--rx', ((clientX - r.left) / r.width - 0.5).toFixed(3));
+      el.style.setProperty('--ry', ((clientY - r.top) / r.height - 0.5).toFixed(3));
+    });
   }
 
   protected reiniciarInclinacion(evento: PointerEvent): void {
+    cancelAnimationFrame(this.cuadroInclinacion);
     const el = evento.currentTarget as HTMLElement;
     el.style.setProperty('--rx', '0');
     el.style.setProperty('--ry', '0');
@@ -825,15 +228,28 @@ export class ProductoPage {
 
   protected async confirmar(p: Producto): Promise<void> {
     this.cerrarAviso();
-    const datos = this.form.getRawValue();
     this.enviando.set(true);
-    const cotizacion = await this.clientes.cotizar({
-      producto: p.nombre,
-      color: 'Original',
-      talla: datos.talla,
-      cliente: { nombre: datos.nombre, correo: datos.correo, direccion: datos.direccion },
-    });
-    this.enviando.set(false);
-    this.confirmada.set(cotizacion);
+    this.errorEnvio.set(null);
+    try {
+      const cotizacion = await this.clientes.cotizar({
+          tipo: 'cotizacion',
+          slug: p.slug,
+          producto: p.nombre,
+          talla: this.form.controls.talla.value,
+          lineas: this.reparto.lineas(),
+          cliente: datosDeCliente(this.cliente),
+      });
+      this.confirmada.set(cotizacion);
+      if (cotizacion.correoEnviado) this.notificacion.mostrar('Cotización enviada');
+      else this.notificacion.mostrar('Cotización guardada, pero el correo no se pudo enviar', 'error');
+      // La confirmación está debajo del formulario: se lleva a la vista para que se note
+      setTimeout(() => this.confirmacion()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    } catch (e) {
+      const mensaje = mensajeDeError(e);
+      this.errorEnvio.set(mensaje);
+      this.notificacion.mostrar(mensaje, 'error');
+    } finally {
+      this.enviando.set(false);
+    }
   }
 }

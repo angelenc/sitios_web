@@ -1,0 +1,264 @@
+@if (producto(); as p) {
+  <nav class="migas" aria-label="Ruta">
+    <a routerLink="/">Catálogo</a>
+    <span aria-hidden="true">/</span>
+    <span>{{ p.nombre }}</span>
+  </nav>
+
+  <div class="detalle">
+    <section class="galeria" aria-label="Imagen del producto">
+      <div class="escena" (pointermove)="inclinar($event)" (pointerleave)="reiniciarInclinacion($event)">
+        @if (p.recorte; as recorte) {
+          <app-prenda-recortada
+            [src]="recorte"
+            [alt]="p.nombre"
+            [color]="colorActivo(p.slug)?.hex ?? null"
+            [capas]="p.capas ?? []"
+            [variantes]="hexes()"
+            [style.view-transition-name]="'prenda-' + p.slug"
+          />
+        }
+        <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
+
+        <span class="vista-color" aria-live="polite">
+          <span class="punto" [style.background]="colorActivo(p.slug)?.hex ?? null" [class.original]="!colorActivo(p.slug)" aria-hidden="true"></span>
+          {{ colorActivo(p.slug)?.nombre ?? 'Color original' }}
+        </span>
+      </div>
+
+      <ul class="ventajas">
+        <li><strong>1 bordado</strong><span>incluido en cada playera</span></li>
+        <li><strong>Vista real</strong><span>la tela se tiñe con su luz y pliegues</span></li>
+        <li><strong>Copia por correo</strong><span>de tu cotización al instante</span></li>
+      </ul>
+    </section>
+
+    <section class="info">
+      <p class="marca">Uni + · {{ p.categoria }} · {{ p.genero }}</p>
+      <h1 class="titulo">{{ p.nombre }}</h1>
+      <p class="material">{{ p.material }}</p>
+
+      <div class="precio" aria-live="polite">
+        @if (precio(); as pr) {
+          <p class="precio-linea">
+            @if (pr.descuento > 0) {
+              <span class="oferta">-{{ pr.descuento }}%</span>
+            }
+            <span class="actual">{{ pr.final | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</span>
+            <span class="por-pieza">por pieza</span>
+          </p>
+          @if (pr.descuento > 0) {
+            <p class="precio-lista">
+              Precio de lista: <s>{{ pr.lista | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</s>
+              · Ahorras {{ pr.lista - pr.final | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}
+            </p>
+          }
+          <p class="precio-nota">1 bordado incluido · Cotización sin compromiso</p>
+        } @else {
+          <p class="precio-nota">Precio por cotizar</p>
+        }
+      </div>
+      <p class="descripcion">{{ p.descripcion }}</p>
+
+      <fieldset class="grupo">
+        <legend>Colores disponibles <span class="valor">{{ colorActivo(p.slug)?.nombre ?? 'Original' }}</span></legend>
+        <ul class="colores">
+          <li>
+            <button
+              type="button"
+              class="color predeterminado"
+              [class.activo]="!colorActivo(p.slug)"
+              [attr.aria-pressed]="!colorActivo(p.slug)"
+              title="Volver al diseño original de la camisa"
+              (click)="restablecer()"
+            >
+              <span class="punto original" aria-hidden="true"></span>
+              Predeterminado
+            </button>
+          </li>
+          @for (c of p.colores; track c.nombre) {
+            <li>
+              <button
+                type="button"
+                class="color"
+                [class.activo]="colorActivo(p.slug)?.nombre === c.nombre"
+                [attr.aria-pressed]="colorActivo(p.slug)?.nombre === c.nombre"
+                (click)="elegirColor(p.slug, c)"
+              >
+                <span class="punto" [style.background]="c.hex" aria-hidden="true"></span>
+                {{ c.nombre }}
+              </button>
+            </li>
+          }
+        </ul>
+      </fieldset>
+
+      <form class="formulario" [formGroup]="form" (ngSubmit)="solicitar()" novalidate>
+        <fieldset class="grupo">
+          <legend>Talla <span class="valor">{{ form.controls.talla.value || 'elige una' }}</span></legend>
+          @if (numericas(p).length) {
+            <div class="tallas" role="radiogroup" aria-label="Talla de hombre">
+              @for (t of numericas(p); track t) {
+                <label class="talla">
+                  <input type="radio" formControlName="talla" [value]="t" />
+                  <span>{{ t }}</span>
+                </label>
+              }
+            </div>
+          }
+          @if (letras(p).length) {
+            <div class="tallas" role="radiogroup" aria-label="Talla de mujer">
+              @for (t of letras(p); track t) {
+                <label class="talla">
+                  <input type="radio" formControlName="talla" [value]="t" />
+                  <span>{{ t }}</span>
+                </label>
+              }
+            </div>
+          }
+          @if (error(form.controls.talla)) {
+            <p class="error">Elige una talla.</p>
+          }
+        </fieldset>
+
+        <app-campos-cliente [form]="cliente" [mostrarErrores]="intentado()" />
+
+        <fieldset class="grupo piezas">
+          <legend>Piezas del pedido <span class="valor">{{ cantidad() }}</span></legend>
+          <div class="piezas-total">
+            <span id="cantidad-etiqueta">Total de piezas</span>
+            <div class="paso" role="group" aria-labelledby="cantidad-etiqueta">
+              <button type="button" aria-label="Quitar una pieza al total" [disabled]="cantidad() <= 1" (click)="cambiarCantidad(-1)">−</button>
+              <input type="number" min="1" max="1000" inputmode="numeric" aria-label="Total de piezas" [value]="cantidad()" (input)="fijarCantidad($event)" />
+              <button type="button" aria-label="Agregar una pieza al total" [disabled]="cantidad() >= 1000" (click)="cambiarCantidad(1)">+</button>
+            </div>
+          </div>
+
+          <ul class="reparto" aria-label="Piezas por color">
+            @for (f of filas(); track f.nombre) {
+              <li [class.con-piezas]="reparto.piezasDe(f.nombre) > 0">
+                <button type="button" class="reparto-color" [attr.aria-label]="'Ver la prenda en ' + f.etiqueta.toLowerCase()" (click)="verColor(p, f)">
+                  <span class="punto" [class.original]="!f.hex" [style.background]="f.hex" aria-hidden="true"></span>
+                  {{ f.etiqueta }}
+                </button>
+                <span class="contador" aria-live="polite">{{ contador(f.nombre) }}</span>
+                <div class="paso mini" role="group" [attr.aria-label]="'Piezas ' + f.etiqueta.toLowerCase()">
+                  <button type="button" [attr.aria-label]="'Quitar una pieza ' + f.etiqueta.toLowerCase()" [disabled]="reparto.piezasDe(f.nombre) <= 0" (click)="reparto.mover(f.nombre, -1)">−</button>
+                  <span class="cuenta">{{ reparto.piezasDe(f.nombre) }}</span>
+                  <button type="button" [attr.aria-label]="'Agregar una pieza ' + f.etiqueta.toLowerCase()" [disabled]="!reparto.puedeAgregar(f.nombre)" (click)="reparto.mover(f.nombre, 1)">+</button>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <div class="resumen" [class.completo]="reparto.faltan() === 0" aria-live="polite">
+            <div class="medidor" aria-hidden="true">
+              @for (f of filas(); track f.nombre) {
+                @if (reparto.piezasDe(f.nombre) > 0) {
+                  <i [style.flex]="reparto.piezasDe(f.nombre)" [style.background]="f.hex ?? '#9a9187'"></i>
+                }
+              }
+              @if (reparto.faltan() > 0) {
+                <i class="libre" [style.flex]="reparto.faltan()"></i>
+              }
+            </div>
+            <p>{{ resumenReparto() }}</p>
+          </div>
+          @if (errorReparto()) {
+            <p class="error">Reparte las {{ cantidad() }} piezas entre los colores: {{ reparto.faltan() === 1 ? 'falta 1' : 'faltan ' + reparto.faltan() }} por asignar.</p>
+          }
+        </fieldset>
+
+        <div class="compra">
+          <p class="total">
+            @if (precio(); as pr) {
+              Total estimado <strong>{{ pr.final * cantidad() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong>
+            } @else {
+              Total por cotizar
+            }
+          </p>
+        </div>
+
+        <button type="submit" class="boton principal ancho" appImantar [disabled]="enviando()">
+          {{ enviando() ? 'Enviando cotización…' : 'Cotizar' }}
+        </button>
+        <button type="button" class="boton secundario ancho agregar" (click)="agregarAlCarrito(p)">Agregar al carrito</button>
+      </form>
+
+      @if (errorEnvio(); as mensaje) {
+        <p class="error" role="alert">No pudimos enviar tu solicitud. {{ mensaje }}</p>
+      }
+
+      @if (confirmada(); as c) {
+        <div #confirmacion class="confirmacion" role="status">
+          <p class="kicker">Cotización {{ c.id }}</p>
+          <h2>Listo, {{ c.cliente.nombre }}. Tu solicitud está en camino.</h2>
+          <p>{{ c.producto }} · talla {{ c.talla }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}</p>
+          <p>{{ detalleLineas(c.lineas) }}</p>
+          @if (c.total !== null) {
+            <p>Total estimado {{ c.total | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</p>
+          }
+          @if (c.correoEnviado) {
+            <p class="nota">Enviamos el correo a {{ c.enviadoA }} (correo de prueba).</p>
+          } @else {
+            <p class="nota">La cotización quedó guardada, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
+          }
+        </div>
+      }
+
+      <section class="detalles" aria-labelledby="detalles-titulo">
+        <h2 id="detalles-titulo">Detalles del producto</h2>
+        <dl>
+          <dt>Material</dt>
+          <dd>{{ p.material }}</dd>
+          <dt>Tipo</dt>
+          <dd>{{ tipo[p.corte] }}</dd>
+          <dt>Corte</dt>
+          <dd>{{ p.genero }}</dd>
+          <dt>Tallas</dt>
+          <dd>{{ p.genero === 'Hombre' ? '28 a 48' : p.genero === 'Mujer' ? 'XCH a XXXG' : '28 a 48 y XCH a XXXG' }}</dd>
+          <dt>Bordado</dt>
+          <dd>1 incluido</dd>
+        </dl>
+      </section>
+    </section>
+  </div>
+
+  <section class="otros" aria-labelledby="otros-titulo">
+    <div class="otros-cabecera">
+      <h2 id="otros-titulo">Otros modelos de {{ p.categoria === 'Polos' ? p.genero.toLowerCase() : p.categoria.toLowerCase() }}</h2>
+      <a routerLink="/" fragment="modelos">Ver todo el catálogo →</a>
+    </div>
+    <ul>
+      @for (o of otros(); track o.slug) {
+        <li>
+          <a [routerLink]="['/producto', o.slug]">
+            <span class="otro-foto"><img [src]="o.recorte ?? o.foto" [alt]="o.nombre" loading="lazy" /></span>
+            <span class="otro-nombre">{{ o.nombre }}</span>
+            <span class="otro-material">{{ o.material }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <dialog #aviso class="aviso" aria-labelledby="aviso-titulo">
+    <div class="aviso-cuerpo">
+      <h2 id="aviso-titulo">Antes de cotizar</h2>
+      <p>
+        Enviaremos tu solicitud de <strong>{{ p.nombre }}</strong>, talla
+        <strong>{{ form.controls.talla.value }}</strong>, <strong>{{ cantidad() }}</strong>
+        {{ cantidad() === 1 ? 'pieza' : 'piezas' }} (<strong>{{ detalleLineas(reparto.lineas()) }}</strong>), con tu nombre, correo y dirección.
+      </p>
+      <p class="nota">
+        Por ahora el correo se envía solo a la dirección de prueba ({{ destino }}). Revisa que tus datos estén bien.
+      </p>
+      <div class="acciones">
+        <button type="button" class="boton secundario" (click)="cerrarAviso()">Revisar</button>
+        <button type="button" class="boton principal" (click)="confirmar(p)">Acepto y cotizar</button>
+      </div>
+    </div>
+  </dialog>
+} @else {
+  <p class="vacio">No encontramos esa prenda. <a routerLink="/">Volver al catálogo</a></p>
+}

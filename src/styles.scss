@@ -9,10 +9,20 @@
   --tinta-2: #4a4339;
   --tinta-3: #6f665a;
   --linea: rgb(22 20 17 / 0.11);
-  --acento: #c2502a;
-  --acento-ink: #fff8f1;
-  --bosque: #1b1915;
-  --neon: #e9b79d;
+  /* Colores de la marca: azul pavo y azul claro. Son los de la bienvenida y los del panel principal */
+  --pavo: #0a5c7a;
+  --pavo-rgb: 10 92 122;
+  --pavo-profundo: #07465f;
+  --cielo: #7fd3f0;
+  --cielo-rgb: 127 211 240;
+  /* Texto oscuro sobre el azul claro (botones que se rellenan de celeste) */
+  --tinta-cielo: #04202c;
+  /* Funciones: el acento resalta sobre fondo claro, el bosque es el fondo oscuro y el neón el brillo sobre él */
+  --acento: var(--pavo);
+  --acento-rgb: var(--pavo-rgb);
+  --acento-ink: #f4fbff;
+  --bosque: var(--pavo-profundo);
+  --neon: var(--cielo);
   --radio: 18px;
   /* Curvas de Emil Kowalski: ease-out fuerte para entradas, ease-in-out para lo que se mueve en pantalla */
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -50,7 +60,8 @@ body::before {
   z-index: 100;
   pointer-events: none;
   opacity: 0.5;
-  mix-blend-mode: multiply;
+  /* Sin mix-blend-mode: mezclar con multiply una capa de pantalla completa sobre todo lo que se mueve hacía lento cada fotograma */
+  contain: strict;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
 }
 
@@ -64,7 +75,7 @@ h3 {
   margin: 0;
 }
 
-/* Acento cálido sobre fondo oscuro (antes brillo neón): limpio, sin parpadeo */
+/* Azul claro sobre fondo oscuro: limpio, sin parpadeo */
 .neon {
   color: var(--neon);
 }
@@ -103,7 +114,7 @@ textarea {
   &:focus {
     outline: none;
     border-color: var(--acento);
-    box-shadow: 0 0 0 4px rgb(196 83 45 / 0.15);
+    box-shadow: 0 0 0 4px rgb(var(--acento-rgb) / 0.18);
   }
 }
 
@@ -134,16 +145,15 @@ input[type='radio'] {
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.95rem;
+  text-decoration: none; /* también cuando es un enlace con aspecto de botón */
   cursor: pointer;
   transition:
-    transform 160ms var(--ease),
+    translate 0.22s var(--ease),
+    scale 0.16s var(--ease),
+    box-shadow 0.25s var(--ease),
     background 0.25s ease,
     color 0.25s ease,
     border-color 0.25s ease;
-
-  &:active:not(:disabled) {
-    transform: scale(0.97);
-  }
   &:disabled {
     opacity: 0.5;
     cursor: wait;
@@ -154,7 +164,7 @@ input[type='radio'] {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--tinta);
+  background: var(--pavo-profundo);
   color: var(--papel);
 
   /* Relleno que entra desde la izquierda al pasar el cursor */
@@ -181,6 +191,48 @@ input[type='radio'] {
 
   &:hover {
     border-color: var(--tinta);
+  }
+}
+
+/*
+ * Animación común de todos los botones: se levantan 2 px al pasar el cursor y se hunden al pulsar. Usa las propiedades
+ * individuales translate y scale para no pisar los transform propios de cada componente; con :where() no pesa en la
+ * especificidad, así cada botón puede afinarla. Lo que se anima es solo translate/scale: lo hace el compositor.
+ */
+:where(button, a.boton, .carrito, .cabecera nav a) {
+  transition:
+    translate 0.22s var(--ease),
+    scale 0.16s var(--ease),
+    box-shadow 0.25s var(--ease),
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    opacity 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not(:disabled), a.boton, .carrito, .cabecera nav a):hover {
+    translate: 0 -2px;
+  }
+  .boton.principal:hover:not(:disabled) {
+    box-shadow: 0 12px 24px -12px rgb(var(--pavo-rgb) / 0.6);
+  }
+  .boton.secundario:hover:not(:disabled) {
+    box-shadow: 0 10px 22px -14px rgb(22 20 17 / 0.4);
+  }
+}
+:where(button:not(:disabled), a.boton, .carrito, .cabecera nav a):active {
+  translate: 0 0;
+  scale: 0.95;
+  transition-duration: 0.08s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a.boton, .carrito, .cabecera nav a) {
+    transition-duration: 0.01ms;
+  }
+  :where(button, a.boton, .carrito, .cabecera nav a):hover,
+  :where(button, a.boton, .carrito, .cabecera nav a):active {
+    translate: none;
+    scale: none;
   }
 }
 
@@ -256,3 +308,27 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Compartidos por las páginas: migas de pan y mensajes de error de los formularios */
+.migas {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  color: var(--tinta-3);
+  margin-bottom: 1.5rem;
+}
+.migas a {
+  color: var(--tinta-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.migas a:hover {
+  border-color: currentColor;
+}
+.error {
+  color: #a33a1c;
+  font-size: 0.82rem;
+  margin: 0.3rem 0 0;
+}
+

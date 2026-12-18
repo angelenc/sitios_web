@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, input, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, viewChild } from '@angular/core';
 import { CapaPrenda } from '../../models/producto.model';
 import { colorearPrenda, precargarVariantes } from '../../utils/colorear';
 
@@ -16,10 +16,10 @@ const DURACION_FUNDIDO = 280;
   selector: 'app-prenda-recortada',
   template: `
     <div class="cuerpo">
-      <img #atras class="atras" [alt]="alt()" decoding="async" />
+      <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" />
       <img #frente class="frente" alt="" aria-hidden="true" decoding="async" />
       <!-- Destello del cambio de color: recortado a la silueta de la prenda, nunca toca el fondo -->
-      <span #brillo class="brillo" aria-hidden="true" [style]="mascara()"></span>
+      <span #brillo class="brillo" aria-hidden="true"></span>
     </div>
   `,
   styles: `
@@ -93,15 +93,12 @@ export class PrendaRecortadaComponent {
   readonly capas = input<readonly CapaPrenda[]>([]);
   /** Colores a generar en segundo plano para que el cambio sea inmediato. */
   readonly variantes = input<readonly string[]>([]);
+  /** En listas largas la imagen se descarga cuando la tarjeta está por verse. */
+  readonly perezoso = input(false);
 
   private readonly atras = viewChild.required<ElementRef<HTMLImageElement>>('atras');
   private readonly frente = viewChild.required<ElementRef<HTMLImageElement>>('frente');
   private readonly brillo = viewChild.required<ElementRef<HTMLSpanElement>>('brillo');
-  /** La silueta de la foto original sirve de máscara al destello. */
-  protected readonly mascara = computed(() => {
-    const url = `url("${this.src()}")`;
-    return `-webkit-mask-image: ${url}; mask-image: ${url}`;
-  });
   private fundido: Animation | null = null;
   private turno = 0;
 
@@ -157,16 +154,29 @@ export class PrendaRecortadaComponent {
     this.destello();
   }
 
-  /** Una pasada de luz sobre la tela al cambiar de color, como un tejido que gira hacia la luz. */
+  /**
+   * Una pasada de luz sobre la tela al cambiar de color, como un tejido que gira hacia la luz. La silueta de la foto
+   * original sirve de máscara solo mientras dura el destello: así las tarjetas en reposo no cargan una máscara por prenda.
+   */
   private destello(): void {
-    this.brillo().nativeElement.animate(
-      [
-        { opacity: 0, backgroundPosition: '130% 0' },
-        { opacity: 1, offset: 0.25 },
-        { opacity: 0, backgroundPosition: '-30% 0' },
-      ],
-      { duration: 900, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
-    );
+    const brillo = this.brillo().nativeElement;
+    const mascara = `url("${this.src()}")`;
+    brillo.style.setProperty('-webkit-mask-image', mascara);
+    brillo.style.setProperty('mask-image', mascara);
+    brillo
+      .animate(
+        [
+          { opacity: 0, backgroundPosition: '130% 0' },
+          { opacity: 1, offset: 0.25 },
+          { opacity: 0, backgroundPosition: '-30% 0' },
+        ],
+        { duration: 900, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
+      )
+      .finished.then(() => {
+        brillo.style.removeProperty('-webkit-mask-image');
+        brillo.style.removeProperty('mask-image');
+      })
+      .catch(() => undefined);
   }
 
   /** Si hay un fundido en curso, la capa de arriba pasa abajo completa y la de arriba se vacía. */

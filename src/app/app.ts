@@ -1,12 +1,15 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { WelcomePanelComponent } from './components/welcome-panel/welcome-panel.component';
+import { AvisoComponent } from './components/aviso/aviso.component';
+import { BienvenidaComponent } from './components/bienvenida/bienvenida.component';
+import { CarritoService } from './services/carrito.service';
 
-const CLAVE_BIENVENIDA = 'uni-bienvenida';
+/** Si esta clave existe en sessionStorage la bienvenida se omite (la usan las pruebas). La página nunca la escribe. */
+const OMITIR_BIENVENIDA = 'uni-bienvenida';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, WelcomePanelComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BienvenidaComponent, AvisoComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {
@@ -16,14 +19,20 @@ const CLAVE_BIENVENIDA = 'uni-bienvenida';
   },
 })
 export class App {
-  /** La bienvenida sale una vez por sesión y solo al entrar por la portada (no al abrir una prenda directa). */
+  protected readonly carrito = inject(CarritoService);
   /** Verdadero mientras las cortinas suben: el catálogo se asienta a la vez. */
   readonly entrando = signal(false);
-  readonly bienvenida = signal(location.pathname === '/' && !sessionStorage.getItem(CLAVE_BIENVENIDA));
+  /** La bienvenida sale en cada carga de la página (también al refrescar) y al pulsar el logo. */
+  readonly bienvenida = signal(!sessionStorage.getItem(OMITIR_BIENVENIDA));
 
   cerrarBienvenida(): void {
-    sessionStorage.setItem(CLAVE_BIENVENIDA, '1');
     this.bienvenida.set(false);
+  }
+
+  /** Vuelve al panel de bienvenida (el logo también lleva a la portada). */
+  mostrarBienvenida(): void {
+    this.entrando.set(false);
+    this.bienvenida.set(true);
   }
 
   bloquearImagen(evento: Event): void {

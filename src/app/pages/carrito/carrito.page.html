@@ -1,0 +1,88 @@
+<nav class="migas" aria-label="Ruta">
+  <a routerLink="/">Catálogo</a>
+  <span aria-hidden="true">/</span>
+  <span>Carrito</span>
+</nav>
+
+<h1 class="titulo">Tu carrito</h1>
+
+@if (confirmados().length) {
+  <div class="confirmacion" role="status">
+    <p class="kicker">Pedido levantado</p>
+    <h2>Listo. Levantamos {{ confirmados().length === 1 ? 'tu pedido' : 'tus ' + confirmados().length + ' pedidos' }}.</h2>
+    <ul>
+      @for (c of confirmados(); track c.id) {
+        <li><strong>{{ c.id }}</strong> · {{ c.producto }} · talla {{ c.talla }} · {{ detalleLineas(c.lineas) }}</li>
+      }
+    </ul>
+    @if (todosConCorreo()) {
+      <p class="nota">Enviamos el correo a {{ confirmados()[0].enviadoA }} (correo de prueba).</p>
+    } @else {
+      <p class="nota">El pedido quedó guardado, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
+    }
+  </div>
+}
+
+@if (carrito.items().length === 0) {
+  <div class="vacio">
+    @if (confirmados().length === 0) {
+      <p>Tu carrito está vacío.</p>
+    }
+    <a class="boton principal" routerLink="/" fragment="modelos">Ver los modelos</a>
+  </div>
+} @else {
+  <div class="disposicion">
+    <ul class="lista" aria-label="Prendas en el carrito">
+      @for (i of carrito.items(); track i.id) {
+        <li>
+          <img [src]="i.imagen" [alt]="i.nombre" width="72" height="90" />
+          <div class="datos">
+            <h2>{{ i.nombre }}</h2>
+            <p class="talla-item">
+              <label>
+                Talla
+                <select [attr.aria-label]="'Talla de ' + i.nombre" (change)="elegirTalla(i.id, $event)">
+                  <option value="" [selected]="!i.talla">Elige…</option>
+                  @for (t of tallasDe(i.slug); track t) {
+                    <option [value]="t" [selected]="t === i.talla">{{ t }}</option>
+                  }
+                </select>
+              </label>
+              · {{ i.cantidad }} {{ i.cantidad === 1 ? 'pieza' : 'piezas' }}
+            </p>
+            @if (intentado() && !i.talla) {
+              <p class="error">Elige la talla de esta prenda.</p>
+            }
+            <p class="colores">{{ detalleLineas(i.lineas) }}</p>
+            @if (i.precioUnitario !== null) {
+              <p class="subtotal">{{ i.precioUnitario * i.cantidad | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</p>
+            } @else {
+              <p class="subtotal">Por cotizar</p>
+            }
+          </div>
+          <button type="button" class="quitar" [attr.aria-label]="'Quitar ' + i.nombre + ' del carrito'" (click)="carrito.quitar(i.id)">Quitar</button>
+        </li>
+      }
+    </ul>
+
+    <form class="tarjeta-form" [formGroup]="cliente" (ngSubmit)="levantar()" novalidate>
+      <h2>Levantar pedido</h2>
+      <p class="resumen">
+        {{ carrito.prendas() }} {{ carrito.prendas() === 1 ? 'prenda' : 'prendas' }} · {{ carrito.piezas() }}
+        {{ carrito.piezas() === 1 ? 'pieza' : 'piezas' }}
+        @if (carrito.total(); as t) {
+          · <strong>{{ t | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong>
+        }
+      </p>
+
+      <app-campos-cliente [form]="cliente" [mostrarErrores]="intentado()" />
+
+          <button type="submit" class="boton principal ancho" [disabled]="enviando()">
+        {{ enviando() ? 'Levantando pedido…' : 'Levantar pedido' }}
+      </button>
+      @if (errorEnvio(); as mensaje) {
+        <p class="error" role="alert">No pudimos levantar todo el pedido. Lo que no se envió sigue en tu carrito. {{ mensaje }}</p>
+      }
+    </form>
+  </div>
+}

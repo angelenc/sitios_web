@@ -1,0 +1,160 @@
+# Uni + · Catálogo de camisas — Progreso y notas para retomar
+
+Última actualización: 2026-12-17. Sin claves ni credenciales en este archivo.
+
+## Qué es el proyecto
+- `catalogo-camisas/`: frontend Angular (catálogo, ficha de producto con cotización, clientes). Servidor de desarrollo: `npx ng serve --port 4201` (en `.claude/launch.json` se llama `catalogo`).
+- `backend/`: Spring Boot + PostgreSQL (Neon). API en `/api` (puerto 8080).
+- Fuente de las prendas: `catalogo-camisas/docs/catalogo-2024.pdf` (77 páginas, todas imágenes de 1080×1080, sin texto).
+
+## Contenido del catálogo PDF (76 prendas + portada)
+| Sección | Prendas | Estado en la web |
+|---|---|---|
+| 1. Camisas y playeras | 19 (15 polos + 4 camisas Oxford: Taurus, Elegant, Imperial, Vermun) | **HECHO** (15 polos + 4 camisas Oxford) |
+| 2. Equipo de trabajo | 14 (overoles, camisolas, batas, chalecos de seguridad, pantalones, filipina Odevalo) | pendiente |
+| 3. Equipo alimenticio | 4 (Baki, Premon, Service, Simter; páginas 36 a 39) | **HECHO** |
+| 4. Chamarras, chalecos y gorras | 16 (12 chamarras, 3 chalecos, gorras Moun/Albein/Gerou) | pendiente |
+| 5. Prendas escolares y sudaderas | 23 (incluye los polos Payis y Stuk) | 2 polos hechos; 21 pendientes |
+
+En la web hay 25 prendas: 17 polos + 4 camisas Oxford + 4 de equipo alimenticio. Faltan 51 del catálogo PDF (secciones 2, 4 y 5).
+
+## Botón Cotizar (2026-12-18)
+- Siempre está habilitado (solo se desactiva mientras envía). Si faltan datos no abre la confirmación: avisa en el cuadro negro qué falta («Faltan datos para cotizar: talla, nombre, correo, dirección.») y lleva a la pantalla el primer campo con error, porque antes los errores quedaban fuera de la vista y parecía que el botón no hacía nada.
+- El «Cotizar» de la cabecera es un enlace a los modelos y se oculta en el celular por falta de espacio.
+
+## Correo de prueba (2026-12-18)
+- Mientras exista `app.correo-prueba` (por defecto `jonathansilvafajardo@gmail.com` desde 2026-12-18, antes `maryjojosil@gmail.com`; en `application.properties`; se cambia con la variable `CORREO_PRUEBA`), **toda cotización y pedido se envía solo a esa dirección**: no al cliente ni al servicio. El correo empieza con «[CORREO DE PRUEBA] Era para: nombre <correo>». Para producción: `CORREO_PRUEBA=` (vacío) y vuelve a llegar al cliente con copia a `app.correo-servicio`.
+- La página muestra a dónde llega (`CORREO_PRUEBA` en `utils/api.ts`, debe coincidir con el del servidor); reemplazó a `CORREO_SERVICIO`, que solo se usaba para ese texto.
+- Verificado con un servidor SMTP falso: con el correo de prueba el único destinatario es esa dirección; sin él, cliente + copia al servicio.
+- La API devuelve `correoEnviado` (falso si se guardó pero el correo no salió) y la página lo dice: aviso rojo «Cotización guardada, pero el correo no se pudo enviar» en lugar de afirmar que se envió. Los errores de red o del servidor también salen en un aviso (cuadro negro, texto rojo) y bajo el formulario.
+- **Pendiente para que el correo salga de verdad**: en `backend/config/application-local.properties` el SMTP trae `spring.mail.password=PEGA_AQUI_LA_CLAVE_DE_APLICACION`. Hay que pegar la clave de aplicación de Gmail de la cuenta que envía (`spring.mail.username`). Sin ella el pedido se guarda y el log avisa que no se pudo enviar.
+
+## Rendimiento y botones (2026-12-18)
+- Medición: `PUERTO=4201 CPU=4 node scripts/perfil.mjs` (fotogramas lentos y tareas largas por fase, con la CPU 4 veces más lenta). Para ver el rendimiento real hay que usar la compilación de producción (`npx ng serve --configuration production`); el servidor de desarrollo manda ~6 MB de JavaScript sin minificar (producción: 87 KB comprimidos).
+- Causas del lag y arreglos: (1) el sol del hero giraba con un bucle `requestAnimationFrame` que repintaba el SVG 60 veces por segundo → ahora es una animación CSS de `transform`; (2) una capa de grano a pantalla completa con `mix-blend-mode: multiply` mezclaba cada fotograma → sin mezcla; (3) `backdrop-filter` (desenfoque) sobre la cabecera, el tercio inferior y la etiqueta de color, que se recalculaba con cada movimiento de la imagen → quitado; (4) 25 tarjetas con `view-transition-name` → solo la tarjeta que se abre; (5) cada tarjeta cargaba una máscara (la imagen completa otra vez) para el destello → ahora solo mientras dura; (6) las 25 imágenes se pedían de golpe → `loading="lazy"`; (7) la luz de la bienvenida cambiaba variables CSS del contenedor en cada movimiento (recalculaba estilos de todo el panel) → ahora mueve con `transform` un solo elemento, una vez por fotograma; (8) lo que está fuera de pantalla no se maqueta (`content-visibility: auto` en tarjetas, secciones y pie); (9) los trazos «dibujar» corrían en bucle → una vez; (10) se pedían 5 familias de letra, 2 sin uso, con la hoja bloqueando el primer dibujo → 3 familias y sin bloqueo.
+- Botones: animación común en `styles.scss` (se levantan 2 px al pasar el cursor, se hunden al pulsar; solo `translate`/`scale`; respeta «reducir movimiento»). «Ver los modelos» del carrito vacío es un botón.
+
+## Colores, bienvenida y carrito (2026-12-18)
+- Colores de la marca como tokens en `styles.scss`: `--pavo` (#0a5c7a), `--pavo-profundo`, `--cielo` (#7fd3f0) y `--tinta-cielo`, con sus versiones `-rgb` para transparencias. `--acento`, `--bosque` y `--neon` apuntan a ellos, así que la bienvenida y el panel principal (acentos, fondos oscuros, botones principales, pestaña activa, sello, foco de los campos) usan los mismos colores. No hay colores de la marca escritos a mano en las páginas. Los errores siguen en rojo (`.error`) y los avisos de éxito en verde.
+- **Agregar al carrito** guarda la prenda y va directo a `/carrito`. La talla puede quedar sin elegir: se elige en el carrito (un selector por prenda) y sin ella no se levanta el pedido.
+- **Aviso al agregar**: «Agregado al carrito» con palomita, texto verde y cuadro negro, abajo al centro, 3,5 s. `services/aviso.service.ts` + `components/aviso` (vive en `app.html`, así sigue visible tras ir al carrito y sirve para otros avisos).
+- **Bienvenida**: sale en cada carga de la página (también al refrescar, en cualquier ruta) y al pulsar el logo «Uni +» de la cabecera. La clave `uni-bienvenida` de `sessionStorage` ahora solo sirve para omitirla (las pruebas); la página ya no la escribe.
+
+## Estructura del código (reorganización 2026-12-17)
+Cada página/componente grande tiene su `.ts` (solo lógica), su `.html` (plantilla) y su `.scss` (estilos; scss porque así está configurado el proyecto).
+- `app.routes.ts`: único archivo que importa las páginas, todas con `loadComponent` (carga bajo demanda). Nadie más las importa.
+- `models/pedido.model.ts`: modelo del cliente y de lo que pide (`Cliente`, `DatosCliente`, `Cotizacion`, `LineaCotizacion`, `TipoSolicitud`, `ItemCarrito` y lo que envía/recibe la API). `models/producto.model.ts`: la prenda y su `Precio`.
+- `services/catalogo.service.ts` solo llama a la API (`GET /productos` → precios) y expone `productos`, `porSlug`, `precioDe`; la búsqueda (`buscar`) pasó a `catalogo.page.ts`. `clientes.service.ts` y `carrito.service.ts` no definen modelos.
+- `utils/api.ts`: `API` y `CORREO_SERVICIO`. `utils/colores.ts`: nombres/plurales de colores y `detalleLineas`. `utils/reparto.ts`: clase `Reparto` (piezas por color). `utils/validadores.ts`: límites, validadores, `crearFormCliente()` y `datosDeCliente()`.
+- `components/campos-cliente`: los tres campos del cliente (nombre, correo, dirección) con contador, filtro y errores; los usan la ficha, el carrito y Clientes (antes estaban copiados tres veces). Los estilos repetidos (`.migas`, `.error`) viven en `styles.scss`.
+- Sin usar (no se borraron): `components/camisa` y `components/welcome-panel` (ninguna plantilla los referencia; la bienvenida real es `components/bienvenida`).
+- Pendiente: pasar CodeRabbit. Necesita el CLI instalado y autenticado (lo instala el usuario) y que el proyecto sea un repositorio git (hoy no lo es: `git init` y un commit base).
+
+## Carrito, Levantar pedido y validaciones (2026-12-17)
+- **Levantar pedido**: botón en la cabecera arriba a la derecha (entre el carrito y Cotizar; en el celular se oculta y queda el carrito) y en el menú de la bienvenida. **No está en la ficha de la prenda** (ahí solo Cotizar y Agregar al carrito) (cierra el panel y lleva al carrito). Distingue «cotización» (consulta, `COT-####`) de «pedido» (`PED-####`): columna nueva `pedido.tipo` (`cotizacion` por defecto; nula en lo antiguo = cotización); el correo y la confirmación lo dicen.
+- **Carrito**: servicio `carrito.service.ts` (se guarda en `localStorage`), página `/carrito` con el formulario del cliente y botón **Levantar pedido** (un pedido por prenda; lo que falla se queda en el carrito) y botón con insignia arriba a la derecha de la cabecera. **No está en la bienvenida**.
+- **Validaciones** (`utils/validadores.ts` + `directives/filtro-entrada.directive.ts`, y las mismas reglas en `Cliente.java`):
+  - Nombre: solo letras mayúsculas, minúsculas y acentos (más espacios entre palabras); los números, símbolos y flechas ni se pueden teclear. De 3 a **200** caracteres.
+  - Correo: hasta **100** caracteres; se permiten letras, números, `. _ + - @`, comillas y flechas `< >`. Se acepta `correo@x.com`, `<correo@x.com>` y `"Nombre" <correo@x.com>`, pero **se guarda solo la dirección**.
+  - Dirección de envío: de 8 a **500** caracteres.
+  - Se aplican en la ficha, el carrito y el alta de la página Clientes. La «clave» del acceso del equipo no se tocó.
+- Los 200 / 100 / 500 se tomaron como **máximos** (con mínimo de 200 o 500 nadie podría enviar el formulario). Para cambiarlos: constantes `MAX_*` en `validadores.ts` y `@Size` en `Cliente.java`.
+- Base de datos: `pedido.tipo varchar(20)` nueva y `cliente.direccion` ensanchada a `varchar(2000)` (el texto cifrado de 500 caracteres con acentos ocupa ~1 400). Ya aplicado en Neon. En `application.properties`, `hibernate.validator.apply_to_ddl=false` evita que Hibernate reduzca esas columnas al tamaño de `@Size` (con `update` las dejaba en 200/100/500 y fallaban los inserts).
+
+## Piezas por color con contadores (2026-12-17)
+- En la ficha de cada prenda (`producto.page.ts`): «Piezas del pedido» = total (por ejemplo 32) que se reparte por color, con un contador por fila («10 naranjas de 32»), un medidor y el aviso «faltan N por asignar». No se puede cotizar hasta asignar todas. Con un solo color, las piezas siguen al color elegido arriba; con varios, una pieza nueva sale del original (la bolsa sin repartir) y luego del color con más piezas.
+- Una talla por solicitud (igual que antes); lo que se reparte por color son las piezas.
+- API: `POST /api/pedidos` ahora recibe `lineas: [{color, cantidad}]` (en lugar de `color` y `cantidad` sueltos), máximo 20 líneas y 1000 piezas en total; un color repetido suma. Guarda **una fila de `pedido` por color**; todas comparten `pedido.cotizacion` (id de la primera línea = número COT). Responde con `lineas` y el total. El correo lista las piezas por color. `GET /api/pedidos` sigue devolviendo filas; el frontend las agrupa por `cotizacion ?? id`, así «N cotizaciones» del cliente cuenta solicitudes y no colores.
+- Base de datos: columna nueva `pedido.cotizacion bigint` (nula en los pedidos viejos). Ya se agregó en Neon (`ALTER TABLE pedido ADD COLUMN IF NOT EXISTS cotizacion bigint`); con `ddl-auto=update` Hibernate la crea sola.
+- `target/catalogo-0.0.1.jar` se reconstruyó con las clases nuevas (copia previa: `catalogo-0.0.1.jar.antes-reparto`); sigue trayendo el `data.sql` viejo, por eso el comando de arriba usa `--spring.sql.init.mode=never`. Maven sigue sin estar instalado: se compiló con `javac` contra las librerías del propio jar.
+- Probado contra una rama temporal de Neon (`prueba-reparto-por-color`): 2 colores con uno repetido → 201 y 2 filas con la misma `cotizacion`; color que no ofrece, sin líneas, más de 1000 piezas, talla inválida y el formato viejo → 400. No se corrieron los e2e que necesitan el backend (Clientes y cotización completa).
+- También: la galería de la ficha ya no es `sticky` en pantallas angostas (tapaba el formulario al bajar en el celular).
+
+## Panel de bienvenida (2026-12-17)
+- Colores: fondo azul pavo (`--pavo: #0a5c7a`) y acento azul claro (`--cielo: #7fd3f0`), en lugar del fondo oscuro con naranja neón. Solo en `bienvenida.component.ts`; el resto del sitio no cambió.
+- Logo «Uni +» más grande (hasta 4,2 rem), con el + en azul claro, halo suave y la leyenda «camisería».
+- Menú arriba a la derecha con Catálogo, Clientes y Cotizar (como la cabecera del catálogo): cada botón cierra el panel y lleva a `/`, `/clientes` o `/#modelos`.
+
+## Checklist por prenda nueva (obligatorio, también en la base de datos)
+**Base de datos** (`backend/src/main/resources/data.sql` **y** Neon, con una transacción y `ON CONFLICT DO NOTHING`):
+1. `modelo`: un nombre por prenda, con la primera letra en mayúscula (Baki, Premon, Service y Simter quedaron en minúsculas: pendiente de unificar).
+2. `material`: solo si es nuevo (por ejemplo `Oxford`).
+3. `producto`: `slug` (`<corte>-<clave>`), `nombre`, `modelo_id`, `material_id`. `precio` y `descuento` vacíos («por cotizar»): no inventar precios.
+4. `producto_color`: los 6 colores del catálogo + `Original`, menos el color de fábrica de la prenda (`sin`).
+5. `producto_talla`: unisex = las 18; solo hombre = 11 numéricas; solo mujer = 7 de letras.
+6. `imagen`: 2 filas con el color `Original`: la foto del catálogo (`por_defecto = true`) y el recorte `.webp` (`por_defecto = false`).
+7. Verificar con una consulta en Neon: el producto aparece, y sus conteos de colores, tallas e imágenes (1 por defecto) son los esperados; el total sube en las prendas que se agregaron.
+**Frontend y calidad** (cada una se verifica antes de dar la prenda por terminada):
+8. `Categoria` en `producto.model.ts`, la función de la prenda en `productos.data.ts`, chip y grupo en `catalogo.page.ts`, conteos en `tests/flujo.spec.ts`.
+9. Imágenes en `public/`: foto, recorte (`png` + `webp` sin pérdida) y mapa de zonas.
+10. Maniquí: **se conserva** en la vista previa (decisión del 2026-12-17: se probó quitarlo y se revirtió). `scripts/quitar_maniqui.py` queda guardado pero no se aplica; para volver a quitarlo basta correrlo, y para dejarlo como está, guardar el `.webp` desde el `.png` (`lossless=True, method=6, exact=True`).
+11. Auditoría `node scripts/auditar-prendas.mjs` sin fallas nuevas, láminas de `scripts/capturar-prendas.mjs` en `docs/auditoria-telas/` revisadas a ojo y pruebas e2e en verde.
+12. Actualizar este archivo.
+
+## Camisas Oxford (sesión 2026-12-17)
+- Prendas: Camisa Taurus, Elegant, Imperial y Vermun (`camisa-taurus`, etc.), unisex, categoría `Camisas`, chip y sección «Camisas Oxford» en el catálogo. Sin precio ("por cotizar"). Páginas 17 a 20 del PDF.
+- Qué cambia de color (zona `cuerpo`): toda la tela de Taurus, Elegant y Vermun; en Imperial solo los paneles **negros** (cuerpo, cuello y puños). Se conservan: interior marino del cuello (Elegant, Vermun), bordado (Taurus, Vermun), botones blancos (Elegant, Vermun) y, en Imperial, el canesú blanco y los paneles rojos. Los botones de Taurus (blanco/blanco) e Imperial (negro/negro) se pintan con la tela.
+- Imperial no ofrece el color Negro (es la prenda de fábrica). El catálogo dice «manga larga» en las 4, pero Imperial en la foto es de manga corta: la ficha dice manga corta.
+- Taurus: rembg dejó trozos de fondo (lila y azul) entre las mangas y el cuerpo; Elegant, una tira clara. Se quitan en `recortar_camisas.py` (`QUITAR_AZULADO`).
+- Archivos nuevos: `scripts/recortar_camisas.py`, `scripts/generar_mascaras_camisas.py`, `scripts/auditar-camisas.mjs` (puerto con `PUERTO=4201`, por defecto 4201); imágenes en `public/camisas/`, `camisas-recorte/` (png + webp sin pérdida), `camisas-mascaras/`.
+- Código: `Categoria` + `'Camisas'` en `producto.model.ts`, función `camisa()` en `productos.data.ts`, chip y grupo en `catalogo.page.ts`, `data.sql` (bloque `seed_cam`) y `tests/flujo.spec.ts` (25 prendas + 3 pruebas nuevas).
+- Neon: ya insertadas (material `Oxford`, 4 modelos, colores, 18 tallas, 2 imágenes cada una). Total: 25 productos.
+- Maniquí: se probó quitarlo en 13 prendas y se revirtió a petición del usuario; siguen con maniquí como en el catálogo. Auditoría y láminas en `catalogo-camisas/docs/auditoria-telas/` (las láminas «después» muestran la prueba sin maniquí).
+- Resultado: auditoría de píxeles 551 comprobaciones, 6 fallas (todas «Elegant → Rojo, sin rellenar», 276 px = 0,07 % contra el límite de 0,02 %; a ojo se ve limpia: son sombras rojas oscuras que ya eran del tono del color nuevo); transiciones 46/46; 25 pruebas e2e en verde en móvil y las del escritorio también (3 dieron timeout en la primera corrida por arranque en frío y pasaron al repetir).
+
+## Qué se hizo antes (Equipo alimenticio)
+- Prendas: Filipina Chef Baki (`filipina-baki`), Delantal Premon (`delantal-premon`), Mandil Completo Service (`mandil-service`) y Mandil Completo Simter (`mandil-simter`), todas unisex y con cambio de color.
+- Qué cambia de color (zona `cuerpo`): toda la filipina; el delantal rojo; la **falda negra** del Service (el chaleco gris NO); el mandil negro del Simter. Se conservan la camisa de lunares, vivos, botones, bordados y franjas.
+- Se quita de la lista de colores el de fábrica de cada prenda (Negro; en Premon, Rojo), igual que en los polos.
+- Sin precio ("por cotizar"): el catálogo no trae precios. Material: Baki "50% poliéster 50% algodón", Premon gabardina, Service y Simter piqué.
+- Correcciones hechas a mano tras revisar a ojo: cuña negra del cuello de Baki; aro de color en los botones de Baki; cintura punteada de Premon; zona sin pintar y botón pintado en Service; manga derecha de Simter (faltaba); punto rojo en la manga derecha de Baki (retocado en el recorte).
+
+### Archivos tocados
+- Datos y modelo: `src/app/data/productos.data.ts`, `src/app/models/producto.model.ts` (Categoria `Equipo alimenticio`, Genero `Unisex`, `TIPO_CORTE`).
+- UI: `src/app/pages/catalogo/catalogo.page.ts` (grupos por sección + chip `Equipo alimenticio`), `src/app/pages/producto/producto.page.ts`, `src/app/utils/colorear.ts` (`mapaDe` ya no está fijo a `polos`).
+- Pruebas: `tests/flujo.spec.ts` (conteos 17→21 y 3 pruebas nuevas).
+- Backend: `backend/src/main/resources/data.sql` (4 prendas; los precios de ejemplo ahora solo aplican a `polo-%`).
+- Imágenes nuevas en `public/`: `alimenticio/` (foto), `alimenticio-recorte/` (png + webp sin pérdida), `alimenticio-mascaras/`.
+- Scripts nuevos en `scripts/`: `recortar_alimenticio.py`, `generar_mascaras_alimenticio.py`, `auditar-alimenticio.mjs`.
+
+## Cómo regenerar las imágenes de una prenda
+Requisitos: Python con numpy, scipy, Pillow, pypdf (instalé `pypdf` con `pip install --user`) y `rembg` con los modelos `isnet-general-use` y `u2net` ya en `~/.rembg/models`.
+```
+python scripts/recortar_alimenticio.py docs/catalogo-2024.pdf <carpeta>
+python scripts/generar_mascaras_alimenticio.py <carpeta> <carpeta>
+```
+Luego copiar a `public/`: `recorte/<clave>.png` → `alimenticio-recorte/`, máscara → `alimenticio-mascaras/`, foto → `alimenticio/`, y guardar el WebP **sin pérdida**: `Image.open(png).save(webp, lossless=True, method=6, exact=True)`.
+Zonas de la máscara (valor × 32): 1 cuello, 2 cuerpo, 3 mangas, 4 detalles (se conservan), 5 logos y botones, 6 interior, 7 maniquí/halo.
+Si cambia la composición del recorte (por ejemplo, al agregar una manga) hay que actualizar los polígonos del maniquí en `generar_mascaras_alimenticio.py`.
+
+## Cómo verificar (regla del proyecto: cero manchas)
+1. Arrancar el servidor en el puerto 4201.
+2. `node scripts/auditar-alimenticio.mjs` corre `verificarPixeles` y `auditoriaCompleta` sobre las 4 prendas (en el navegador queda `window.verificarColores`).
+3. Revisar a ojo cada prenda en cada color, con zoom a los bordes (las auditorías no encuentran todo: Premon y Service tenían defectos que solo se vieron a simple vista).
+4. Pruebas e2e: `npx playwright test` (las de Clientes y Cotización necesitan el backend en marcha).
+
+Resultado actual: manchas 358 comprobaciones, 0 fallas; transiciones de color 30/30 por prenda; 30 pruebas e2e en verde (sin Clientes/Cotización).
+
+## Base de datos (Neon)
+- Proyecto `Lavanderia_app` (id `super-darkness-33250964`), base `neondb`. Es el único proyecto de la cuenta y contiene las tablas del catálogo.
+- Ya se insertaron las 4 prendas (4 modelos, 2 materiales nuevos, colores, 18 tallas e imágenes). Total: 21 productos, 1 pedido, 2 clientes. Precios vacíos.
+- Para correr el backend contra Neon (usa `backend/config/application-local.properties`, que no se sube a git):
+```
+cd backend
+java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local --spring.config.additional-location=file:./config/ --spring.sql.init.mode=never --spring.jpa.hibernate.ddl-auto=none --server.port=8080
+```
+  Los dos últimos `--spring...` evitan que el `data.sql` viejo del jar toque la base. Probado: conecta y la API devuelve los 21 productos.
+- El `.jar` está desactualizado (trae el `data.sql` viejo). Maven no está instalado aquí; hay que instalarlo o compilar desde tu IDE.
+
+## Pendiente / decisiones abiertas
+- **Service:** ¿recolorear también el chaleco gris cuadriculado? Hoy solo cambia la falda (está en `zonas_oscura` de `generar_mascaras_alimenticio.py`).
+- **Service:** la auditoría estricta de ΔE (límite 3) marca 3.3 a 3.9 en 4 colores por la luz lateral de la foto (los 17 polos fallan esa auditoría 113 veces; no es la oficial).
+- **Simter:** quedan 2 manchitas grises de fondo junto al mandil (~10×25 px y 6×5 px); no cambian con el color.
+- **Baki:** la foto del catálogo (`public/alimenticio/baki.jpg`) conserva el punto rojo de la manga; la web usa el recorte retocado.
+- **Precios reales** de todas las prendas (los de los polos en `data.sql` son de ejemplo).
+- **Cotización real** de punta a punta sin probar: crea pedido y cliente y manda correo.
+- Texto del panel de bienvenida (`welcome-panel.component.ts`) solo habla de polos.
+- Siguen 51 prendas del catálogo: Equipo de trabajo (14), Chamarras, chalecos y gorras (16) y Prendas escolares (21).
+
+## Recomendación para la siguiente sección
+Mismo método que el de equipo alimenticio: recortar con `rembg` (vigilar mangas y piezas separadas que se pierden), máscara por zonas, revisar a mano, auditar y cargar en Neon con una transacción (`ON CONFLICT DO NOTHING`).

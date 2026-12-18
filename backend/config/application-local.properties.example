@@ -1,0 +1,22 @@
+# EJEMPLO. Copia este archivo como application-local.properties (no se sube a git) y pon tus valores.
+# Se usa con: --spring.profiles.active=local --spring.config.additional-location=file:./config/
+# Credenciales de Neon para correr en tu equipo. Este archivo NO se sube a git (ver .gitignore)
+# ni se empaqueta en el jar.
+spring.datasource.url=CAMBIAR
+spring.datasource.username=CAMBIAR
+spring.datasource.password=CAMBIAR
+
+# Correo (Gmail). La clave NO es tu contraseña de Gmail: es una "clave de aplicación" de 16 letras.
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=CAMBIAR
+spring.mail.password=CAMBIAR
+# Copia para quien levanta el servicio (en la prueba, tu mismo correo)
+app.correo-servicio=CAMBIAR
+
+# Cifrado de datos personales en la base (AES-256). GUARDA UNA COPIA de esta línea fuera del proyecto:
+# sin ella, nombre, correo y dirección de los clientes no se pueden recuperar.
+app.cifrado.clave=CAMBIAR
+# Acceso del equipo a la sección de clientes
+app.admin.usuario=CAMBIAR
+app.admin.clave=CAMBIAR

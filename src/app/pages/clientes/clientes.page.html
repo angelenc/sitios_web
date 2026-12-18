@@ -1,0 +1,80 @@
+<section class="cabeza">
+  <p class="kicker">Base de clientes</p>
+  <h1 class="titulo">Clientes</h1>
+  <p class="lead">
+    Quien pide una cotización aparece aquí automáticamente. También puedes registrar a alguien a mano.
+  </p>
+</section>
+
+@if (!autenticado()) {
+  <form class="tarjeta-form acceso" [formGroup]="acceso" (ngSubmit)="entrar()" novalidate>
+    <h2>Acceso del equipo</h2>
+    <p class="nota">Esta sección muestra datos personales de clientes. Entra con el usuario del equipo.</p>
+
+    <label class="campo">
+      <span>Usuario</span>
+      <input formControlName="usuario" autocomplete="username" />
+    </label>
+
+    <label class="campo">
+      <span>Clave</span>
+      <input type="password" formControlName="clave" autocomplete="current-password" />
+    </label>
+
+    @if (mensajeAcceso(); as mensaje) {
+      <p class="error" role="alert">{{ mensaje }}</p>
+    }
+
+    <button type="submit" class="boton principal">Entrar</button>
+  </form>
+} @else {
+  <button type="button" class="boton secundario cerrar-sesion" (click)="salir()">Cerrar sesión</button>
+}
+
+<div class="dos-columnas" [hidden]="!autenticado()">
+  <form class="tarjeta-form" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <h2>Nuevo cliente</h2>
+
+    <app-campos-cliente [form]="form" [mostrarErrores]="intentado()" />
+
+    <button type="submit" class="boton principal">Guardar cliente</button>
+
+    @if (fallo()) {
+      <p class="error" role="alert">No se pudo guardar. Revisa que el servidor esté encendido.</p>
+    }
+    @if (guardado(); as nombre) {
+      <p class="ok" role="status">Cliente guardado: {{ nombre }}.</p>
+    }
+  </form>
+
+  <div class="lista">
+    @if (sinConexion()) {
+      <p class="error" role="alert">No hay conexión con el servidor: no se pueden cargar los clientes.</p>
+    }
+    <label class="buscador">
+      <span class="visualmente-oculto">Buscar cliente</span>
+      <input
+        type="search"
+        placeholder="Buscar por nombre, correo o dirección"
+        autocomplete="off"
+        [value]="busqueda()"
+        (input)="busqueda.set(valor($event))"
+      />
+    </label>
+
+    <p class="conteo">{{ lista().length }} {{ lista().length === 1 ? 'cliente' : 'clientes' }}</p>
+
+    @for (c of lista(); track c.id) {
+      <article class="cliente">
+        <div>
+          <h3>{{ c.nombre }}</h3>
+          <p class="correo">{{ c.correo }}</p>
+          <p class="direccion">{{ c.direccion }}</p>
+        </div>
+        <span class="pedidos">{{ cotizacionesDe(c.correo) }} {{ cotizacionesDe(c.correo) === 1 ? 'cotización' : 'cotizaciones' }}</span>
+      </article>
+    } @empty {
+      <p class="vacio">Sin resultados para “{{ busqueda() }}”.</p>
+    }
+  </div>
+</div>

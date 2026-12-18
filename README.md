@@ -2,15 +2,15 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
 
-## Development server
+## Ver la página web
 
-To start a local development server, run:
+Desde la carpeta `catalogo-camisas`, ejecuta:
 
-```bash
-ng serve
+```sh
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+El comando inicia el servidor local y abre la página en `http://localhost:4200/`. La aplicación se recarga automáticamente cuando modificas los archivos fuente.
 
 ## Code scaffolding
 

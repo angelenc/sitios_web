@@ -1,0 +1,22 @@
+<div class="campos" [formGroup]="form()">
+  @for (c of campos; track c.clave) {
+    <label class="campo">
+      <span>{{ c.etiqueta }}</span>
+      @if (c.area) {
+        <textarea [formControlName]="c.clave" rows="2" [attr.maxlength]="c.maximo" [attr.autocomplete]="c.autocomplete"></textarea>
+      } @else {
+        <input
+          [formControlName]="c.clave"
+          [appFiltro]="c.filtro!"
+          [attr.maxlength]="c.maximo"
+          [attr.autocomplete]="c.autocomplete"
+          [attr.inputmode]="c.clave === 'correo' ? 'email' : null"
+        />
+      }
+      <small class="contador">{{ largo(c.clave) }}/{{ c.maximo }}</small>
+      @if (error(c); as mensaje) {
+        <small class="error">{{ mensaje }}</small>
+      }
+    </label>
+  }
+</div>

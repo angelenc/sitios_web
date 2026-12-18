@@ -32,8 +32,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       padding: 0.85rem 1.1rem 0.85rem 0;
       border: 1px solid var(--linea);
       border-radius: 14px;
-      background: rgb(251 248 242 / 0.86);
-      backdrop-filter: blur(10px) saturate(1.1);
+      background: rgb(251 248 242 / 0.94);
       box-shadow: 0 18px 40px rgb(22 19 15 / 0.08);
       animation: var(--tercio-entrada, entrar 0.7s var(--ease) 0.1s both);
     }

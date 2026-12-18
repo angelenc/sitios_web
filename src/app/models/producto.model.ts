@@ -1,9 +1,22 @@
-export type Corte = 'camiseta' | 'polo' | 'camisa';
+export type Corte = 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | 'mandil';
 
-export type Categoria = 'Polos';
+export type Categoria = 'Polos' | 'Camisas' | 'Equipo alimenticio';
 
-/** Cada modelo es de un solo corte: hombre (tallas 28 a 48) o mujer (XCH a XXXG). */
-export type Genero = 'Hombre' | 'Mujer';
+/**
+ * Cada polo es de un solo corte: hombre (tallas 28 a 48) o mujer (XCH a XXXG). El equipo alimenticio es unisex:
+ * el catálogo da las dos tablas de tallas.
+ */
+export type Genero = 'Hombre' | 'Mujer' | 'Unisex';
+
+/** Nombre del tipo de prenda en la ficha del producto. */
+export const TIPO_CORTE: Readonly<Record<Corte, string>> = {
+  camiseta: 'Camiseta',
+  polo: 'Playera polo',
+  camisa: 'Camisa',
+  filipina: 'Filipina chef',
+  delantal: 'Delantal',
+  mandil: 'Mandil completo',
+};
 
 export interface ColorProducto {
   nombre: string;
@@ -11,7 +24,7 @@ export interface ColorProducto {
 }
 
 /**
- * Zonas de cada prenda. Su máscara es el mapa public/polos-mascaras/<clave>.png: el valor de cada píxel es
+ * Zonas de cada prenda. Su máscara es el mapa public/<carpeta>-mascaras/<clave>.png (polos, alimenticio): el valor de cada píxel es
  * (posición en ZONAS + 1) × 32, sin antialias, así que cada píxel pertenece a una sola zona (bordes nítidos).
  * cuello: cuello y tapeta · cuerpo: frente, costados y bajo la axila · mangas: con dobladillos y puños ·
  * detalles: franjas, rayas o piezas de otro tono · logos: logotipos, etiquetas y botones ·
@@ -50,3 +63,18 @@ export interface Producto {
   tallas: string[];
   colores: ColorProducto[];
 }
+
+/** Precio por pieza: de lista, el descuento en % y el final ya con descuento. */
+export interface Precio {
+  lista: number;
+  descuento: number;
+  final: number;
+}
+
+/** Lo que la API devuelve de cada producto y el catálogo usa: su precio, que vive en la base de datos. */
+export interface ProductoApi {
+  slug: string;
+  precio: number | null;
+  descuento: number | null;
+}
+
