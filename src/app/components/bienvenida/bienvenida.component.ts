@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRen
 import { Router } from '@angular/router';
 import { CatalogoService } from '../../services/catalogo.service';
 import { ImantarDirective } from '../../directives/imantar.directive';
+import { LetrasComponent } from '../motion/letras.component';
 import { reducirMovimiento } from '../../utils/movimiento';
 
 const CORTINAS = [0, 1, 2, 3, 4, 5];
@@ -10,11 +11,11 @@ const RADIO_LUZ = 520;
 
 /**
  * Panel de bienvenida a pantalla completa: fondo azul pavo, acento azul claro y titular que sube línea a línea.
- * Al entrar (botón, Escape o rueda) seis cortinas verticales suben en cascada y descubren el catálogo.
+ * Solo se entra pulsando un botón (no con la rueda ni deslizando el dedo): seis cortinas verticales suben en cascada y descubren el catálogo.
  */
 @Component({
   selector: 'app-bienvenida',
-  imports: [ImantarDirective],
+  imports: [ImantarDirective, LetrasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'dialog',
@@ -22,9 +23,6 @@ const RADIO_LUZ = 520;
     'aria-label': 'Bienvenida a Uni +',
     '[class.saliendo]': 'saliendo()',
     '(pointermove)': 'luz($event)',
-    '(touchstart)': 'tocar($event)',
-    '(touchmove)': 'deslizar($event)',
-    '(wheel)': 'rueda($event)',
   },
   templateUrl: './bienvenida.component.html',
   styleUrl: './bienvenida.component.scss',
@@ -44,7 +42,6 @@ export class BienvenidaComponent implements OnDestroy {
   private cuadroLuz = 0;
   private readonly resplandor = viewChild.required<ElementRef<HTMLElement>>('resplandor');
   private ruta = '/';
-  private inicioY = 0;
   private readonly boton = viewChild.required<ElementRef<HTMLButtonElement>>('entrada');
 
   constructor() {
@@ -65,19 +62,6 @@ export class BienvenidaComponent implements OnDestroy {
     this.cuadroLuz = requestAnimationFrame(() => {
       this.resplandor().nativeElement.style.transform = `translate3d(${clientX - RADIO_LUZ}px, ${clientY - RADIO_LUZ}px, 0)`;
     });
-  }
-
-  rueda(e: WheelEvent): void {
-    if (e.deltaY > 20) this.entrar();
-  }
-
-  tocar(e: TouchEvent): void {
-    this.inicioY = e.touches[0].clientY;
-  }
-
-  /** Deslizar el dedo hacia arriba equivale a desplazarse hacia abajo. */
-  deslizar(e: TouchEvent): void {
-    if (this.inicioY - e.touches[0].clientY > 40) this.entrar();
   }
 
   entrar(fragmento?: string, ruta = '/'): void {

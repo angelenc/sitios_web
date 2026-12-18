@@ -31,7 +31,7 @@ export class CatalogoPage {
 
   protected readonly valor = valor;
   protected readonly muestraOriginal = muestraOriginal;
-  protected readonly categorias = ['Todas', 'Hombre', 'Mujer', 'Camisas', 'Equipo alimenticio'];
+  protected readonly categorias = ['Todas', 'Hombre', 'Mujer', 'Camisas', 'Equipo alimenticio', 'Gorras'];
   protected readonly materiales = ['Pique', 'Dry fit', '50% poliéster', '50% algodón', '1 bordado', 'Tallas 28 a 48'];
   protected readonly palabrasMateriales = ['Piqué.', 'Dry fit.', 'Algodón.', 'Poliéster.', 'Bordado.'];
   protected readonly titular = 'Camisas que se sienten bien y se ven mejor.';
@@ -67,7 +67,7 @@ export class CatalogoPage {
   protected readonly texto = signal('');
   protected readonly categoria = signal('Todas');
   protected readonly resultados = computed(() => this.buscar(this.texto(), this.categoria()));
-  /** Resultados por sección: polos de hombre, polos de mujer, camisas y equipo alimenticio (solo los grupos con prendas). */
+  /** Resultados por sección: polos de hombre, polos de mujer, camisas, equipo alimenticio y gorras (solo los grupos con prendas). */
   protected readonly grupos = computed(() => {
     const r = this.resultados();
     return [
@@ -75,6 +75,7 @@ export class CatalogoPage {
       { clave: 'Mujer', titulo: 'Playeras de mujer', prendas: r.filter((p) => p.categoria === 'Polos' && p.genero === 'Mujer') },
       { clave: 'Camisas', titulo: 'Camisas Oxford', prendas: r.filter((p) => p.categoria === 'Camisas') },
       { clave: 'Alimenticio', titulo: 'Equipo alimenticio', prendas: r.filter((p) => p.categoria === 'Equipo alimenticio') },
+      { clave: 'Gorras', titulo: 'Gorras', prendas: r.filter((p) => p.categoria === 'Gorras') },
     ].filter((g) => g.prendas.length);
   });
   /** Mantiene cada selección ligada a su propia tarjeta. */

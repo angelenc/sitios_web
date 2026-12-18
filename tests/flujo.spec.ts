@@ -17,10 +17,10 @@ async function llenarCotizacion(page: Page, nombre: string) {
 test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('uni-bienvenida', '1')));
 
 test.describe('Catálogo', () => {
-  test('muestra las 25 prendas (17 polos, 4 camisas Oxford y 4 de equipo alimenticio) con el color inicial', async ({ page }) => {
+  test('muestra las 28 prendas (17 polos, 4 camisas Oxford, 4 de equipo alimenticio y 3 gorras) con el color inicial', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('sienten');
-    await expect(page.locator('article.tarjeta')).toHaveCount(25);
+    await expect(page.locator('article.tarjeta')).toHaveCount(28);
     const foto = tarjeta(page, 'Playera Polo Trimen').getByRole('img', { name: 'Playera Polo Trimen' });
     await expect(foto).toBeVisible();
     await expect(foto).toHaveAttribute('src', '/polos-recorte/trimen.webp');
@@ -73,7 +73,7 @@ test.describe('Catálogo', () => {
     await page.getByRole('searchbox').fill('zapatos');
     await expect(page.getByText('No encontramos prendas')).toBeVisible();
     await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(25);
+    await expect(page.locator('article.tarjeta')).toHaveCount(28);
     await expect(page.getByRole('searchbox')).toHaveValue('');
   });
 
@@ -151,7 +151,7 @@ test.describe('Detalle y cotización', () => {
     await page.goto('/producto/no-existe');
     await expect(page.getByText('No encontramos esa prenda.')).toBeVisible();
     await page.getByRole('link', { name: 'Volver al catálogo' }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(25);
+    await expect(page.locator('article.tarjeta')).toHaveCount(28);
   });
 });
 
@@ -225,6 +225,34 @@ test.describe('Equipo alimenticio', () => {
     await expect(page.locator('button.color', { hasText: 'Rojo' })).toHaveCount(1);
     await expect(page.getByRole('radiogroup', { name: 'Talla de hombre' })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Talla de mujer' })).toBeVisible();
+  });
+});
+
+test.describe('Gorras', () => {
+  test('el filtro muestra solo las 3 gorras, con su sección y sin polos', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Gorras', exact: true }).click();
+    await expect(page.locator('article.tarjeta')).toHaveCount(3);
+    await expect(page.getByRole('heading', { level: 2, name: 'Gorras' })).toBeVisible();
+    for (const nombre of ['Gorra Moun', 'Gorra Albein', 'Gorra Gerou']) {
+      await expect(tarjeta(page, nombre)).toBeVisible();
+    }
+  });
+
+  test('la búsqueda "gorra" encuentra las 3 y "camisa polo" sigue dando solo los 17 polos', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('searchbox').fill('gorra');
+    await expect(page.locator('article.tarjeta')).toHaveCount(3);
+    await page.getByRole('searchbox').fill('camisa polo');
+    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+  });
+
+  test('el detalle de Gerou muestra su recorte, sin el negro de fábrica entre los colores', async ({ page }) => {
+    await page.goto('/producto/gorra-gerou');
+    await expect(page.getByRole('heading', { level: 1, name: 'Gorra Gerou' })).toBeVisible();
+    await expect(page.locator('.escena img.atras')).toHaveAttribute('src', /.+/);
+    await expect(page.locator('button.color', { hasText: 'Negro' })).toHaveCount(0);
+    await expect(page.locator('button.color', { hasText: 'Rojo' })).toHaveCount(1);
   });
 });
 
@@ -533,13 +561,14 @@ test.describe('Bienvenida y colores de la marca', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Tu carrito' })).toBeVisible();
   });
 
-  test('pulsar el logo de la cabecera regresa al panel de bienvenida', async ({ page }) => {
-    await page.goto('/');
+  test('pulsar el logo de la cabecera lleva al panel principal (catálogo) y no a la bienvenida', async ({ page }) => {
+    await page.goto('/carrito');
     await bienvenida(page).getByRole('button', { name: 'Entrar al catálogo' }).click();
     await expect(bienvenida(page)).toBeHidden();
-    await page.getByRole('link', { name: 'Uni +, volver a la bienvenida' }).click();
-    await expect(bienvenida(page)).toBeVisible();
+    await page.getByRole('link', { name: 'Uni +, ir al panel principal' }).click();
+    await expect(bienvenida(page)).toBeHidden();
     await expect(page).toHaveURL(/localhost:\d+\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('sienten');
   });
 
   test('la bienvenida y el panel principal usan los mismos colores de la marca', async ({ page }) => {

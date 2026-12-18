@@ -1,4 +1,4 @@
--- Datos de ejemplo: las 17 playeras polo, las 4 camisas Oxford y las 4 prendas de equipo alimenticio del catálogo del frontend (productos.data.ts).
+-- Datos de ejemplo: las 17 playeras polo, las 4 camisas Oxford, las 4 prendas de equipo alimenticio y las 3 gorras del catálogo del frontend (productos.data.ts).
 -- Se ejecuta en cada arranque: ON CONFLICT / NOT EXISTS evitan duplicados.
 INSERT INTO material (nombre) VALUES ('Dry fit'), ('Pique'), ('Gabardina'), ('Poliester-algodon') ON CONFLICT DO NOTHING;
 INSERT INTO color (nombre, hex) VALUES
@@ -155,3 +155,42 @@ JOIN color c ON c.nombre = 'Original'
 ON CONFLICT DO NOTHING;
 
 DROP TABLE seed_cam;
+
+-- Gorras (página 77 del catálogo: Moun, Albein y Gerou). Unisex: tallas de hombre y de mujer, como en el resto. Sin precio ("por cotizar").
+-- sin = color que no se ofrece como variante (Gerou es negra: ese color ya se ve con «Predeterminado»).
+INSERT INTO material (nombre) VALUES ('Tela por confirmar') ON CONFLICT DO NOTHING;
+CREATE TEMP TABLE IF NOT EXISTS seed_gor (clave varchar(50), nombre varchar(80), sin varchar(50));
+DELETE FROM seed_gor;
+INSERT INTO seed_gor VALUES
+  ('moun', 'Gorra Moun', ''), ('albein', 'Gorra Albein', ''), ('gerou', 'Gorra Gerou', 'Negro');
+
+INSERT INTO modelo (nombre) SELECT initcap(clave) FROM seed_gor ON CONFLICT DO NOTHING;
+
+INSERT INTO producto (slug, nombre, modelo_id, material_id)
+SELECT 'gorra-' || s.clave, s.nombre, m.id, t.id
+FROM seed_gor s JOIN modelo m ON m.nombre = initcap(s.clave) JOIN material t ON t.nombre = 'Tela por confirmar'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO producto_color (producto_id, color_id)
+SELECT p.id, c.id FROM seed_gor s
+JOIN producto p ON p.slug = 'gorra-' || s.clave
+JOIN color c ON c.nombre IN ('Azul', 'Naranja', 'Amarillo', 'Verde', 'Rojo', 'Negro', 'Original') AND c.nombre <> s.sin
+ON CONFLICT DO NOTHING;
+
+INSERT INTO producto_talla (producto_id, talla_id)
+SELECT p.id, t.id FROM seed_gor s JOIN producto p ON p.slug = 'gorra-' || s.clave JOIN talla t ON TRUE
+ON CONFLICT DO NOTHING;
+
+INSERT INTO imagen (url, por_defecto, producto_id, color_id)
+SELECT '/gorras/' || s.clave || '.jpg', true, p.id, c.id FROM seed_gor s
+JOIN producto p ON p.slug = 'gorra-' || s.clave
+JOIN color c ON c.nombre = 'Original'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO imagen (url, por_defecto, producto_id, color_id)
+SELECT '/gorras-recorte/' || s.clave || '.webp', false, p.id, c.id FROM seed_gor s
+JOIN producto p ON p.slug = 'gorra-' || s.clave
+JOIN color c ON c.nombre = 'Original'
+ON CONFLICT DO NOTHING;
+
+DROP TABLE seed_gor;

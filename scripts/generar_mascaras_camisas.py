@@ -37,7 +37,9 @@ MANIQUI_POLI = {
                (290, 180), (284, 150)],
 }
 # Cuello (arriba de esta fila no hay logo ni botón de la pechera): lo oscuro de ahí es el interior del cuello
-FILA_CUELLO = {'elegant': 262, 'vermun': 262}
+# Imperial: por encima de esta fila solo hay cuello y canesú blanco
+FILA_CANESU = 262
+FILA_CUELLO = {'elegant': 262, 'vermun': 196}
 # Caja (x0, y0, x1, y1) del bordado de la pechera: fuera de ella lo saturado u oscuro es tela, sombra o pliegue
 CAJA_BORDADO = {'taurus': (450, 290, 620, 410), 'vermun': (445, 360, 550, 430)}
 
@@ -95,7 +97,12 @@ def maniqui_de(n, rgb, S):
         espuma = ((rgb[..., 0] - rgb[..., 2]) > 0.07) & (sat > 0.10)
     m = poli & S & espuma
     m = quitar_islas(ndi.binary_closing(m, iterations=3), 300)
-    return ndi.binary_fill_holes(m)
+    m = ndi.binary_fill_holes(m)
+    # Borde liso (auditoría 2026-12-18): el filo entre la espuma y la tela alternaba píxeles de uno y otro (dientes) y dejaba una
+    # franja clara sin pintar. Se engorda 2 px, que cubren el filo mezclado, y se alisa con una mediana.
+    m = ndi.binary_dilation(m, iterations=2)
+    m = ndi.median_filter(m.astype(np.uint8), size=9).astype(bool) & S
+    return m
 
 
 def botones_blancos(rgb, S, prohibido, bright):
@@ -156,8 +163,11 @@ def construir(n):
         z[bot] = LOGOS
         info['botones_px'], info['bordado_px'] = int(bot.sum()), int(bord.sum())
     else:  # imperial: negro = tela; blanco y rojo = piezas conservadas
-        negro_seguro = (lum < 0.30) & (rojez(rgb) < 0.10) & S & ~maniqui
-        pieza_segura = (((lum > 0.45) & (sat < 0.20)) | (rojez(rgb) > 0.12)) & S & ~maniqui
+        # En el cuello (arriba de FILA_CANESU) la sombra gris que cae sobre el canesú blanco mide 0.30 a 0.60: es sombra
+        # de una pieza blanca, no tela negra. Con los umbrales del cuerpo se pintaba y quedaba una mancha de color.
+        arriba = yy < FILA_CANESU
+        negro_seguro = (lum < np.where(arriba, 0.22, 0.30)) & (rojez(rgb) < 0.10) & S & ~maniqui
+        pieza_segura = (((lum > np.where(arriba, 0.30, 0.45)) & (sat < 0.20)) | (rojez(rgb) > 0.12)) & S & ~maniqui
         clase = np.zeros((h, w), np.uint8)  # 1 tela, 2 pieza
         clase[pieza_segura] = 2
         clase[negro_seguro] = 1

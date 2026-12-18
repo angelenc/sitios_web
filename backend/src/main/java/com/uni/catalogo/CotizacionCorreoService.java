@@ -21,17 +21,20 @@ public class CotizacionCorreoService {
     private final ImagenRepository imagenes;
     private final String correoServicio;
     private final String correoPrueba;
+    private final String nombreAdmin;
     private final Path carpetaImagenes;
 
     public CotizacionCorreoService(ObjectProvider<JavaMailSender> correo, ImagenRepository imagenes,
                                    @Value("${app.correo-servicio}") String correoServicio,
                                    @Value("${app.correo-prueba:}") String correoPrueba,
+                                   @Value("${app.admin-nombre:Equipo de servicio}") String nombreAdmin,
                                    // Las fotos viven en el frontend (public/); en producción apuntar a donde se publiquen.
                                    @Value("${app.imagenes-dir:../catalogo-camisas/public}") String carpetaImagenes) {
         this.correo = correo;
         this.imagenes = imagenes;
         this.correoServicio = correoServicio;
         this.correoPrueba = correoPrueba;
+        this.nombreAdmin = nombreAdmin;
         this.carpetaImagenes = Path.of(carpetaImagenes).toAbsolutePath().normalize();
     }
 
@@ -44,24 +47,24 @@ public class CotizacionCorreoService {
         }
         try {
             var esPedido = "pedido".equals(p.tipo);
-            var etiqueta = esPedido ? "Pedido #" : "Cotización #";
+            var solicitud = esPedido ? "pedido" : "cotización";
             var pdf = CotizacionPdf.generar(lineas, foto(p));
 
             var msg = sender.createMimeMessage();
             var h = new MimeMessageHelper(msg, true, "UTF-8");
-            // Modo de prueba: todo llega a un solo correo (y se dice para quién era); sin él, al cliente con copia al servicio
-            if (correoPrueba.isBlank()) {
-                h.setTo(p.cliente.correo);
-                h.setCc(correoServicio);
-            } else {
-                h.setTo(correoPrueba);
-            }
-            h.setSubject(etiqueta + p.id);
-            h.setText((correoPrueba.isBlank() ? "" : "[CORREO DE PRUEBA] Era para: " + p.cliente.nombre + " <" + p.cliente.correo + ">\n\n")
-                    + "Hola " + p.cliente.nombre + ",\n\n"
-                    + (esPedido ? "Levantamos tu pedido." : "Recibimos tu solicitud de cotización.")
-                    + " Adjuntamos el detalle en PDF."
-                    + (correoPrueba.isBlank() ? "\n\nEsta es una copia para el equipo de servicio (" + correoServicio + ")." : ""));
+            // El correo es para el administrador (equipo de servicio); en modo de prueba llega al correo de prueba.
+            // Reply-To al cliente: al responder se escribe directo a quien pidió.
+            h.setTo(correoPrueba.isBlank() ? correoServicio : correoPrueba);
+            h.setReplyTo(p.cliente.correo);
+            h.setSubject("Solicitud de " + solicitud);
+            h.setText("Hola, " + nombreAdmin + ":\n\n"
+                    + "Recibimos una solicitud de " + solicitud + " de " + p.cliente.nombre + ". Adjuntamos el detalle del pedido en el PDF\n\n"
+                    + "Datos del cliente:\n"
+                    + "Nombre: " + p.cliente.nombre + "\n"
+                    + "Dirección de envío: " + p.cliente.direccion + "\n\n"
+                    + "Favor de revisar la solicitud y ponerse en contacto con el cliente para gestionar la " + solicitud + " y la entrega.\n\n"
+                    + "Saludos,\n"
+                    + p.cliente.nombre);
             h.addAttachment((esPedido ? "Pedido-" : "Cotizacion-") + p.id + ".pdf", new ByteArrayResource(pdf), "application/pdf");
             sender.send(msg);
             return true;

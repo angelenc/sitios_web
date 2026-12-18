@@ -183,6 +183,19 @@
   object-fit: contain;
   filter: drop-shadow(0 24px 30px rgb(0 0 0 / 0.45));
 }
+.escena img {
+  /* La camisa flota despacio: solo `translate`, así no choca con el transform de la entrada */
+  animation: flota-prenda 6s ease-in-out infinite;
+}
+@keyframes flota-prenda {
+  0%,
+  100% {
+    translate: 0 6px;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
 .escena figcaption {
   margin-top: 0.75rem;
   text-align: center;
@@ -309,6 +322,7 @@ h2 em {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .escena img,
   .linea > span,
   .aparece {
     animation: none;

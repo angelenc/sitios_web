@@ -1,6 +1,6 @@
-export type Corte = 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | 'mandil';
+export type Corte = 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | 'mandil' | 'gorra';
 
-export type Categoria = 'Polos' | 'Camisas' | 'Equipo alimenticio';
+export type Categoria = 'Polos' | 'Camisas' | 'Equipo alimenticio' | 'Gorras';
 
 /**
  * Cada polo es de un solo corte: hombre (tallas 28 a 48) o mujer (XCH a XXXG). El equipo alimenticio es unisex:
@@ -16,6 +16,7 @@ export const TIPO_CORTE: Readonly<Record<Corte, string>> = {
   filipina: 'Filipina chef',
   delantal: 'Delantal',
   mandil: 'Mandil completo',
+  gorra: 'Gorra',
 };
 
 export interface ColorProducto {

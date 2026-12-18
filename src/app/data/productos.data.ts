@@ -110,6 +110,31 @@ function alimenticia(
 }
 
 /**
+ * Gorras (página 77 del catálogo: Moun, Albein y Gerou, las tres en una sola foto). Mismo esquema que las demás prendas:
+ * recorte propio en public/gorras-recorte/<clave>.webp y mapa de zonas en public/gorras-mascaras/<clave>.png
+ * (scripts/recortar_gorras.py y scripts/generar_mascaras_gorras.py). La tela de toda la gorra (copa y visera) toma el color
+ * elegido; el bordado (Albein «UBS», Gerou de la taquería) se conserva. El catálogo no trae tela ni precio de las gorras y
+ * repite sus dos tablas de tallas, igual que en el resto de las prendas.
+ */
+function gorra(clave: string, nombre: string, descripcion: string, palabras: string, sin = ''): Producto {
+  return {
+    slug: `gorra-${clave}`,
+    nombre: `Gorra ${nombre}`,
+    corte: 'gorra',
+    categoria: 'Gorras',
+    genero: 'Unisex',
+    material: 'Tela por confirmar',
+    descripcion,
+    palabrasClave: `gorra gorras accesorio visera ${clave} ${palabras}`,
+    foto: `/gorras/${clave}.jpg`,
+    recorte: `/gorras-recorte/${clave}.webp`,
+    capas: CAPAS_POLO,
+    tallas: [...TALLAS_HOMBRE, ...TALLAS_MUJER],
+    colores: COLORES.filter((c) => c.nombre !== sin),
+  };
+}
+
+/**
  * Camisas Oxford (Sección 1 del catálogo, páginas 17 a 20). Mismo esquema que los polos: recorte propio en
  * public/camisas-recorte/<clave>.webp y mapa de zonas en public/camisas-mascaras/<clave>.png
  * (scripts/recortar_camisas.py y scripts/generar_mascaras_camisas.py). La tela que se pinta (zona cuerpo) es toda la
@@ -164,6 +189,9 @@ const ORIGINALES: Readonly<Record<string, readonly string[]>> = {
   'delantal-premon': ['#ece8e6', '#bf252b'],
   'mandil-service': ['#e6e1de', '#908682', '#090809'],
   'mandil-simter': ['#0a0a0c', '#dbd5d9'],
+  'gorra-moun': ['#1b2236'],
+  'gorra-albein': ['#e6e3e0'],
+  'gorra-gerou': ['#0a0a0b'],
 };
 
 const PRENDAS: Producto[] = [
@@ -200,6 +228,9 @@ const PRENDAS: Producto[] = [
   alimenticia('simter', 'Mandil Completo Simter', 'mandil', 'Tela Pique · 50% poliéster 50% algodón',
     'Mandil completo con peto y bolsillo, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
     'mandil completo peto pique mesero', 'Negro'),
+  gorra('moun', 'Moun', 'Gorra de visera curva en azul marino, sin bordado. Cotiza en el color que necesites.', 'azul marino liso'),
+  gorra('albein', 'Albein', 'Gorra de visera curva en blanco con bordado «UBS» en relieve. Cotiza en el color que necesites.', 'blanca bordado ubs'),
+  gorra('gerou', 'Gerou', 'Gorra de visera curva en negro con bordado de colores. Cotiza en el color que necesites.', 'negra bordado', 'Negro'),
 ];
 
 export const PRODUCTOS: Producto[] = PRENDAS.map((p) => ({ ...p, originales: ORIGINALES[p.slug] }));
