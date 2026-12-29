@@ -10,6 +10,8 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +28,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 @RequestMapping("/api/mis-cotizaciones")
-@CrossOrigin(originPatterns = "http://localhost:*")
 public class MisCotizacionesController {
     public record PideCodigo(@NotBlank @Email @Size(max = 100) String correo) {}
 
@@ -39,13 +40,18 @@ public class MisCotizacionesController {
 
     public record Resultado(String nombre, List<Cotizacion> cotizaciones) {}
 
-    private record Pendiente(String codigo, Instant vence, Instant enviado, int intentos) {}
+    private record Pendiente(String codigo, Instant vence, int intentos) {}
 
     private static final Duration VIGENCIA = Duration.ofMinutes(10);
     private static final Duration ENTRE_ENVIOS = Duration.ofSeconds(60);
     private static final int MAX_INTENTOS = 5;
+    private static final Duration VENTANA_ENVIOS = Duration.ofHours(1);
+    private static final int MAX_ENVIOS = 5;
 
     private final Map<String, Pendiente> codigos = new ConcurrentHashMap<>();
+    // shortcut: el freno de envíos vive en memoria; se pierde al reiniciar y no sirve con varios servidores.
+    // Aparte de `codigos` para que agotar los intentos no lo borre. Solo se toca desde puedeEnviar.
+    private final Map<String, List<Instant>> envios = new HashMap<>();
     private final SecureRandom azar = new SecureRandom();
     private final ClienteRepository clientes;
     private final PedidoRepository pedidos;
@@ -62,13 +68,25 @@ public class MisCotizacionesController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void pedirCodigo(@Valid @RequestBody PideCodigo p) {
         var clave = p.correo().toLowerCase();
-        var ahora = Instant.now();
-        var previo = codigos.get(clave);
-        if (previo != null && previo.enviado().plus(ENTRE_ENVIOS).isAfter(ahora)) return;
-        if (clientes.findByCorreo(p.correo()).isEmpty()) return;
+        // Se cuenta también a quien no es cliente, para que el freno no delate nada.
+        if (!puedeEnviar(clave) || clientes.findByCorreo(p.correo()).isEmpty()) return;
         var codigo = String.format("%06d", azar.nextInt(1_000_000));
-        codigos.put(clave, new Pendiente(codigo, ahora.plus(VIGENCIA), ahora, 0));
+        codigos.put(clave, new Pendiente(codigo, Instant.now().plus(VIGENCIA), 0));
         correo.enviarCodigo(p.correo(), codigo);
+    }
+
+    /** Un envío por minuto y cinco por hora para cada correo; si se permite, lo anota. */
+    private synchronized boolean puedeEnviar(String clave) {
+        var ahora = Instant.now();
+        envios.values().removeIf(lista -> {
+            lista.removeIf(t -> t.isBefore(ahora.minus(VENTANA_ENVIOS)));
+            return lista.isEmpty();
+        });
+        var lista = envios.computeIfAbsent(clave, k -> new ArrayList<>());
+        if (lista.size() >= MAX_ENVIOS
+                || (!lista.isEmpty() && lista.get(lista.size() - 1).plus(ENTRE_ENVIOS).isAfter(ahora))) return false;
+        lista.add(ahora);
+        return true;
     }
 
     @PostMapping
@@ -80,7 +98,7 @@ public class MisCotizacionesController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
         }
         if (!MessageDigest.isEqual(pendiente.codigo().getBytes(), c.codigo().getBytes())) {
-            codigos.put(clave, new Pendiente(pendiente.codigo(), pendiente.vence(), pendiente.enviado(), pendiente.intentos() + 1));
+            codigos.put(clave, new Pendiente(pendiente.codigo(), pendiente.vence(), pendiente.intentos() + 1));
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
         }
         codigos.remove(clave); // un código sirve una sola vez

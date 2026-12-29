@@ -2,6 +2,7 @@ import { Component, inject, computed, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CamposClienteComponent } from '../../components/campos-cliente/campos-cliente.component';
 import { ClientesService } from '../../services/clientes.service';
+import { mensajeDeError } from '../../utils/api';
 import { normalizar, valor } from '../../utils/texto';
 import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
 
@@ -51,8 +52,8 @@ export class ClientesPage {
       const entro = await this.svc.iniciarSesion(usuario, clave);
       this.mensajeAcceso.set(entro ? null : 'Usuario o clave incorrectos.');
       if (entro) this.acceso.reset();
-    } catch {
-      this.mensajeAcceso.set('No hay conexión con el servidor.');
+    } catch (e) {
+      this.mensajeAcceso.set(mensajeDeError(e));
     }
   }
 

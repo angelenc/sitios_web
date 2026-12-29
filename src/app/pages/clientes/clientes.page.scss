@@ -5,17 +5,17 @@
   padding: clamp(2.5rem, 6vw, 5rem) clamp(1.25rem, 5vw, 4rem) 6rem;
 }
 .kicker {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
   color: var(--acento);
   margin: 0 0 1rem;
 }
 .titulo {
   font-family: var(--serif);
-  font-weight: 360;
-  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  font-weight: 400;
+  font-size: var(--t-xl);
   letter-spacing: -0.02em;
   margin: 0 0 0.75rem;
 }
@@ -56,14 +56,14 @@
 }
 .acceso .nota {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   color: var(--tinta-2);
 }
 .cerrar-sesion {
   margin-bottom: 1.5rem;
 }
 .tarjeta-form h2 {
-  font-size: 1.8rem;
+  font-size: var(--t-xl);
   margin: 0 0 0.25rem;
 }
 .ok {
@@ -85,7 +85,7 @@
 }
 .conteo {
   margin: 0.5rem 0 0.25rem;
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   color: var(--tinta-3);
 }
 .cliente {
@@ -97,17 +97,17 @@
   border-radius: var(--radio);
   border: 1px solid var(--linea);
   background: #fbf8f2;
-  transition:
-    transform 0.35s var(--ease),
-    box-shadow 0.35s var(--ease);
-  animation: subir 0.6s var(--ease) both;
+  transition: transform 0.2s var(--ease-salida);
+  animation: subir 0.3s var(--ease-salida) both;
 }
-.cliente:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 40px -24px rgb(22 19 15 / 0.35);
+@media (hover: hover) and (pointer: fine) {
+  .cliente:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 40px -24px rgb(22 19 15 / 0.35);
+  }
 }
 .cliente h3 {
-  font-size: 1.4rem;
+  font-size: var(--t-l);
   margin: 0 0 0.25rem;
 }
 .cliente p {
@@ -115,16 +115,16 @@
 }
 .correo {
   color: var(--tinta-2);
-  font-size: 0.92rem;
+  font-size: var(--t-s);
 }
 .direccion {
   color: var(--tinta-3);
-  font-size: 0.88rem;
+  font-size: var(--t-s);
 }
 .pedidos {
   flex-shrink: 0;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--t-xs);
+  font-weight: 600;
   padding: 0.4rem 0.8rem;
   border-radius: 999px;
   background: var(--papel-2);

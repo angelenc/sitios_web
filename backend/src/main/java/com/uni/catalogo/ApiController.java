@@ -15,22 +15,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api")
-// shortcut: cualquier puerto de localhost (ng serve cambia de puerto si el 4200 está ocupado); en producción, solo el dominio real
-@CrossOrigin(originPatterns = "http://localhost:*")
 public class ApiController {
     /** Piezas de un color dentro de la solicitud. */
-    public record Linea(@NotBlank String color, @NotNull @Min(1) @Max(1000) Integer cantidad) {}
+    public record Linea(@NotBlank @Size(max = 50) String color, @NotNull @Min(1) @Max(1000) Integer cantidad) {}
 
     /** Una solicitud: una prenda en una talla, repartida en una o más líneas de color ("10 naranjas de 32"). */
     public record NuevoPedido(
-            @NotBlank String producto, // slug
-            @NotBlank String talla,
+            @NotBlank @Size(max = 50) String producto, // slug
+            @NotBlank @Size(max = 50) String talla,
             @NotEmpty @Size(max = 20) List<@Valid Linea> lineas,
             @NotNull @Valid Cliente cliente,
             @Pattern(regexp = "cotizacion|pedido") String tipo) {} // sin tipo = cotizacion
@@ -51,13 +49,16 @@ public class ApiController {
 
     private final CotizacionCorreoService correo;
 
-    public ApiController(ClienteRepository clientes, ProductoRepository productos,
-                         ImagenRepository imagenes, PedidoRepository pedidos, CotizacionCorreoService correo) {
+    private final TransactionTemplate transaccion;
+
+    public ApiController(ClienteRepository clientes, ProductoRepository productos, ImagenRepository imagenes,
+                         PedidoRepository pedidos, CotizacionCorreoService correo, TransactionTemplate transaccion) {
         this.clientes = clientes;
         this.productos = productos;
         this.imagenes = imagenes;
         this.pedidos = pedidos;
         this.correo = correo;
+        this.transaccion = transaccion;
     }
 
     @GetMapping("/clientes")
@@ -101,8 +102,18 @@ public class ApiController {
     /** Registra la solicitud (una fila por color) y crea el cliente si su correo es nuevo. */
     @PostMapping("/pedidos")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     PedidoRespuesta pedir(@Valid @RequestBody NuevoPedido n) {
+        // El correo se envía ya confirmado el guardado: un SMTP lento no retiene la conexión a la base.
+        var guardados = transaccion.execute(estado -> guardar(n));
+        var correoEnviado = correo.enviar(guardados);
+        // Endpoint público: no se devuelve el cliente, para no revelar datos de quien ya existe con ese correo.
+        var primero = guardados.get(0);
+        return new PedidoRespuesta(primero.id, primero.tipo, primero.producto.nombre, primero.talla.nombre,
+                piezas(guardados), total(guardados), primero.fecha,
+                guardados.stream().map(p -> new LineaRespuesta(p.color.nombre, p.cantidad)).toList(), correoEnviado);
+    }
+
+    private List<Pedido> guardar(NuevoPedido n) {
         var producto = productos.findBySlug(n.producto())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no existe"));
         // La talla y cada color deben ser de los que ofrece ese producto.
@@ -134,11 +145,7 @@ public class ApiController {
             else p.cotizacion = guardados.get(0).id;
             guardados.add(p);
         }
-        var correoEnviado = correo.enviar(guardados);
-        // Endpoint público: no se devuelve el cliente, para no revelar datos de quien ya existe con ese correo.
-        var primero = guardados.get(0);
-        return new PedidoRespuesta(primero.id, tipo, producto.nombre, talla.nombre, piezas(guardados), total(guardados),
-                primero.fecha, guardados.stream().map(p -> new LineaRespuesta(p.color.nombre, p.cantidad)).toList(), correoEnviado);
+        return guardados;
     }
 
     private static int piezas(List<Pedido> lineas) {

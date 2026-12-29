@@ -12,6 +12,10 @@ npm start
 
 El comando inicia el servidor local y abre la página en `http://localhost:4200/`. La aplicación se recarga automáticamente cuando modificas los archivos fuente.
 
+## Go Live desde VS Code
+
+Con el workspace abierto desde la carpeta que contiene `catalogo-camisas`, ejecuta **Terminal → Run Task → Go Live**. La tarea inicia Angular en `http://localhost:4201/` y abre directamente el catálogo de camisas. Usa Angular CLI en lugar de la extensión Live Server, que no compila la aplicación Angular.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

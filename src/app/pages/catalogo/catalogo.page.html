@@ -85,7 +85,7 @@
   </div>
 </section>
 
-<section class="pasos" id="como-cotizar" aria-labelledby="pasos-titulo">
+<section class="pasos" [class.visible]="pasosVisibles()" id="como-cotizar" aria-labelledby="pasos-titulo">
   <p class="etiqueta-seccion">02 — Cómo cotizar</p>
   <h2 id="pasos-titulo" class="pasos-titulo">3 pasos, sin prisa.</h2>
   <ol class="lista-pasos">
@@ -124,7 +124,7 @@
   </div>
 </div>
 
-<section class="resultados" id="modelos" aria-live="polite">
+<section class="resultados" id="modelos" aria-live="polite" [class.cargado]="cargado()">
   <div class="cabecera-resultados">
     <p class="etiqueta-seccion">03 — Modelos</p>
     <p class="conteo">
@@ -232,10 +232,10 @@
                     [title]="c.nombre"
                     (click)="elegirColor(p.slug, c)"
                   >
-                    <span class="punto" [style.background]="c.hex" aria-hidden="true"></span>
+                    <span class="punto muestra" [style.--muestra]="c.hex" [style.--muestra-p3]="muestraP3(c.hex)" aria-hidden="true"></span>
                   </button>
                 } @else {
-                  <span class="punto" role="img" [style.background]="c.hex" [attr.aria-label]="c.nombre" [title]="c.nombre"></span>
+                  <span class="punto muestra" role="img" [style.--muestra]="c.hex" [style.--muestra-p3]="muestraP3(c.hex)" [attr.aria-label]="c.nombre" [title]="c.nombre"></span>
                 }
               }
             </div>

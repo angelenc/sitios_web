@@ -10,10 +10,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
 
 /** Envía el correo de una cotización o pedido con el PDF adjunto. Un fallo no anula el pedido ya guardado: devuelve si salió. */
 @Service
+@EnableAsync // aquí, junto al único método @Async
 public class CotizacionCorreoService {
     private static final Logger log = LoggerFactory.getLogger(CotizacionCorreoService.class);
 
@@ -45,6 +48,10 @@ public class CotizacionCorreoService {
             log.warn("Cotización {} guardada, pero no hay SMTP configurado: no se envió correo", p.id);
             return false;
         }
+        if (correoPrueba.isBlank() && correoServicio.isBlank()) {
+            log.warn("Cotización {} guardada, pero falta app.correo-servicio: no se envió correo", p.id);
+            return false;
+        }
         try {
             var esPedido = "pedido".equals(p.tipo);
             var solicitud = esPedido ? "pedido" : "cotización";
@@ -74,7 +81,9 @@ public class CotizacionCorreoService {
         }
     }
 
-    /** Código de acceso al panel Clientes. En modo de prueba llega al correo de prueba (diciendo para quién era). */
+    /** Código de acceso al panel Clientes. En modo de prueba llega al correo de prueba (diciendo para quién era).
+     *  Va en segundo plano: así la respuesta tarda lo mismo exista o no el cliente. */
+    @Async
     public void enviarCodigo(String correoCliente, String codigo) {
         var sender = correo.getIfAvailable();
         if (sender == null) {

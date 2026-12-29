@@ -15,11 +15,11 @@ import { reducirMovimiento } from '../../utils/movimiento';
     }
     .cifra {
       display: inline-block;
-      font-family: var(--mono);
-      font-size: clamp(2.6rem, 5vw, 4.2rem);
+      font-family: var(--sans);
+      font-size: var(--t-xl);
       font-variant-numeric: tabular-nums;
       line-height: 1;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.02em;
     }
     .sufijo {
       font-size: 0.5em;

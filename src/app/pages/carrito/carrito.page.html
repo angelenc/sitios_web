@@ -16,7 +16,13 @@
       }
     </ul>
     @if (todosConCorreo()) {
-      <p class="nota">Enviamos el correo a {{ confirmados()[0].enviadoA }} (correo de prueba).</p>
+      <p class="nota">
+        @if (confirmados()[0].enviadoA) {
+          Enviamos el correo a {{ confirmados()[0].enviadoA }} (correo de prueba).
+        } @else {
+          Enviamos tu solicitud a nuestro equipo.
+        }
+      </p>
     } @else {
       <p class="nota">El pedido quedó guardado, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
     }

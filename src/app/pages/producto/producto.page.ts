@@ -14,6 +14,8 @@ import { CatalogoService } from '../../services/catalogo.service';
 import { ClientesService } from '../../services/clientes.service';
 import { CORREO_PRUEBA, mensajeDeError } from '../../utils/api';
 import { COLOR_ORIGINAL, detalleLineas, muestraOriginal, piezasDeColor } from '../../utils/colores';
+import { reducirMovimiento } from '../../utils/movimiento';
+import { muestraP3 } from '../../utils/p3';
 import { Reparto } from '../../utils/reparto';
 import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
 
@@ -49,6 +51,7 @@ export class ProductoPage {
   protected readonly tipo = TIPO_CORTE;
   protected readonly detalleLineas = detalleLineas;
   protected readonly muestraOriginal = muestraOriginal;
+  protected readonly muestraP3 = muestraP3;
 
   // Prenda y precio
   protected readonly producto = computed(() => this.catalogo.porSlug(this.slug()));
@@ -167,7 +170,7 @@ export class ProductoPage {
       this.cliente.markAllAsTouched();
       // Los errores quedan en los campos, que suelen estar fuera de la pantalla: se avisa y se lleva al primero
       this.notificacion.mostrar(`Faltan datos para cotizar: ${faltan.join(', ')}.`, 'error');
-      setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
       return;
     }
     this.aviso()?.nativeElement.showModal();
@@ -244,7 +247,7 @@ export class ProductoPage {
       if (cotizacion.correoEnviado) this.notificacion.mostrar('Cotización enviada');
       else this.notificacion.mostrar('Cotización guardada, pero el correo no se pudo enviar', 'error');
       // La confirmación está debajo del formulario: se lleva a la vista para que se note
-      setTimeout(() => this.confirmacion()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      setTimeout(() => this.confirmacion()?.nativeElement.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
     } catch (e) {
       const mensaje = mensajeDeError(e);
       this.errorEnvio.set(mensaje);

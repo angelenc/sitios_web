@@ -23,7 +23,9 @@
       <h2>Escribe tu código</h2>
       <p class="nota">
         Si ese correo tiene cotizaciones, enviamos un código de 6 dígitos (vale 10 minutos).
-        <br />Estamos en pruebas: el código llega a {{ destino }}.
+        @if (destino) {
+          <br />Estamos en pruebas: el código llega a {{ destino }}.
+        }
       </p>
       <label class="campo">
         <span>Código</span>

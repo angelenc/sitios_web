@@ -46,7 +46,7 @@
     transparent 70%
   );
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.2s ease;
   pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -82,21 +82,21 @@
 }
 .marca {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.72rem;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
   color: var(--acento);
-  font-weight: 500;
+  font-weight: 600;
 }
 .titulo {
   font-family: var(--serif);
-  font-weight: 360;
-  font-size: clamp(2.2rem, 4vw, 3.2rem);
+  font-weight: 400;
+  font-size: var(--t-xl);
   line-height: 1.05;
   letter-spacing: -0.02em;
   margin: 0;
-  animation: subir 0.45s var(--ease) both;
+  animation: subir 0.3s var(--ease-salida) both;
 }
 .material {
   margin: 0;
@@ -117,14 +117,14 @@
   gap: 0.65rem;
 }
 legend {
-  font-size: 0.95rem;
+  font-size: var(--t-s);
   font-weight: 600;
   color: var(--tinta);
   padding: 0;
   margin-bottom: 0.4rem;
 }
 .valor {
-  font-weight: 500;
+  font-weight: 600;
   color: var(--tinta-2);
   margin-left: 0.3rem;
 }
@@ -148,17 +148,17 @@ legend {
   border-radius: 999px;
   background: var(--tarjeta);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-s);
   color: var(--tinta-2);
   cursor: pointer;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
-    translate 0.22s var(--ease),
-    scale 0.16s var(--ease);
+    translate 0.2s var(--ease-salida),
+    scale 0.16s var(--ease-salida);
 }
 .color:active {
-  scale: 0.94;
+  scale: 0.97;
 }
 @media (hover: hover) and (pointer: fine) {
   .color:hover {
@@ -166,11 +166,7 @@ legend {
   }
 }
 .color .punto {
-  transition: transform 0.3s var(--ease);
-}
-/* Muestra del botón Predeterminado: un círculo partido que sugiere "los colores de fábrica" */
-.punto.original {
-  background: conic-gradient(var(--tinta) 0 50%, var(--tarjeta) 0 100%);
+  transition: transform 0.16s var(--ease-salida);
 }
 .color.activo .punto {
   transform: scale(1.12);
@@ -225,18 +221,18 @@ legend {
   border-radius: 12px;
   border: 1px solid var(--linea);
   background: var(--tarjeta);
-  font-family: var(--mono);
-  font-weight: 500;
-  font-size: 0.88rem;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: var(--t-s);
   font-variant-numeric: tabular-nums;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
     border-color 0.2s ease,
-    transform 160ms var(--ease);
+    transform 160ms var(--ease-salida);
 }
 .talla:active span {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 @media (hover: hover) and (pointer: fine) {
   .talla:hover span {
@@ -255,7 +251,7 @@ legend {
 .ancho {
   width: 100%;
   padding: 1.05rem 1.75rem;
-  font-size: 1rem;
+  font-size: var(--t-m);
   white-space: nowrap;
 }
 
@@ -272,7 +268,7 @@ legend {
   border-radius: 999px;
   background: rgb(250 247 242 / 0.94);
   box-shadow: 0 1px 0 var(--linea);
-  font-size: 0.82rem;
+  font-size: var(--t-xs);
   font-weight: 600;
   color: var(--tinta-2);
 }
@@ -301,13 +297,13 @@ legend {
   border: 1px solid var(--linea);
   border-radius: 14px;
   background: var(--tarjeta);
-  font-size: 0.8rem;
+  font-size: var(--t-xs);
   color: var(--tinta-3);
 }
 .ventajas strong {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 1.2rem;
+  font-size: var(--t-m);
   color: var(--tinta);
 }
 /* En móvil, fila compacta: no empuja el título y los colores fuera de la pantalla */
@@ -317,11 +313,11 @@ legend {
   }
   .ventajas li {
     padding: 0.6rem 0.65rem;
-    font-size: 0.68rem;
+    font-size: var(--t-xs);
     line-height: 1.3;
   }
   .ventajas strong {
-    font-size: 1rem;
+    font-size: var(--t-m);
   }
 }
 
@@ -340,10 +336,10 @@ legend {
   margin-bottom: 1.5rem;
 }
 .otros h2 {
-  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  font-size: var(--t-xl);
 }
 .otros-cabecera a {
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   font-weight: 600;
   color: var(--tinta);
 }
@@ -379,9 +375,9 @@ legend {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  transition: transform 0.5s var(--ease);
+  transition: transform 0.25s var(--ease-salida);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .otros li a:hover .otro-foto img {
     transform: translateY(-4px) scale(1.03);
   }
@@ -389,18 +385,18 @@ legend {
 .otro-nombre {
   margin-top: 0.4rem;
   font-family: var(--serif);
-  font-size: 1.3rem;
+  font-size: var(--t-l);
 }
 .otro-material {
-  font-family: var(--mono);
-  font-size: 0.7rem;
+  font-family: var(--sans);
+  font-size: var(--t-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--tinta-3);
 }
 
 .error {
-  animation: subir 0.4s var(--ease) both;
+  animation: subir 0.2s var(--ease-salida) both;
 }
 
 .confirmacion {
@@ -408,20 +404,20 @@ legend {
   background: var(--bosque);
   color: var(--papel);
   padding: 1.75rem;
-  animation: subir 0.6s var(--ease) both;
+  animation: subir 0.3s var(--ease-salida) both;
 }
 .confirmacion .kicker {
   color: var(--neon);
 }
 .confirmacion h2 {
-  font-size: 1.9rem;
+  font-size: var(--t-xl);
   margin: 0.4rem 0 0.6rem;
 }
 .confirmacion p {
   margin: 0.25rem 0;
 }
 .nota {
-  font-size: 0.88rem;
+  font-size: var(--t-s);
   color: var(--tinta-3);
 }
 .confirmacion .nota {
@@ -433,7 +429,7 @@ legend {
   padding-top: 1.25rem;
 }
 .detalles h2 {
-  font-size: 1.4rem;
+  font-size: var(--t-l);
   margin: 0 0 0.75rem;
 }
 .detalles dl {
@@ -472,19 +468,19 @@ legend {
   border-radius: 6px;
   background: #a33a1c;
   color: #fff;
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: var(--t-s);
+  font-weight: 600;
 }
 .actual {
   font-family: var(--serif);
-  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-size: var(--t-xl);
   letter-spacing: -0.02em;
 }
 .por-pieza,
 .precio-lista,
 .precio-nota {
   color: var(--tinta-2);
-  font-size: 0.9rem;
+  font-size: var(--t-s);
 }
 .compra {
   display: flex;
@@ -497,7 +493,7 @@ legend {
 .cantidad {
   display: grid;
   gap: 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--t-s);
   font-weight: 600;
 }
 .paso {
@@ -512,7 +508,7 @@ legend {
   width: 2.6rem;
   border: 0;
   background: transparent;
-  font-size: 1.2rem;
+  font-size: var(--t-m);
   cursor: pointer;
 }
 .paso button:disabled {
@@ -537,7 +533,7 @@ legend {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   font-weight: 600;
 }
 .reparto {
@@ -557,7 +553,7 @@ legend {
   border-radius: 14px;
   background: #fbf8f2;
   opacity: 0.8;
-  transition: opacity 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease);
+  transition: opacity 0.2s var(--ease-salida), border-color 0.2s var(--ease-salida), background 0.2s var(--ease-salida);
 }
 .reparto li.con-piezas {
   opacity: 1;
@@ -571,7 +567,7 @@ legend {
   padding: 0.25rem 0.1rem;
   border: 0;
   background: transparent;
-  font: 600 0.9rem/1.2 var(--sans);
+  font: 600 var(--t-s)/1.2 var(--sans);
   color: var(--tinta);
   text-align: left;
   cursor: pointer;
@@ -582,7 +578,7 @@ legend {
   outline-offset: 2px;
 }
 .contador {
-  font: 500 0.8rem/1.3 var(--mono);
+  font: 600 var(--t-xs)/1.3 var(--sans);
   color: var(--tinta-2);
 }
 .con-piezas .contador {
@@ -591,13 +587,13 @@ legend {
 }
 .paso.mini button {
   width: 2rem;
-  font-size: 1.05rem;
+  font-size: var(--t-m);
 }
 .paso.mini .cuenta {
   display: grid;
   place-items: center;
   min-width: 2.2rem;
-  font: 600 0.9rem/1 var(--sans);
+  font: 600 var(--t-s)/1 var(--sans);
 }
 .resumen {
   display: grid;
@@ -606,7 +602,7 @@ legend {
 }
 .resumen p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--t-s);
   color: var(--tinta-2);
 }
 .resumen.completo p {
@@ -623,7 +619,6 @@ legend {
 }
 .medidor i {
   min-width: 3px;
-  transition: flex 0.3s var(--ease);
 }
 .medidor i.libre {
   background: repeating-linear-gradient(135deg, transparent 0 4px, rgb(22 20 17 / 0.12) 4px 8px);
@@ -644,7 +639,7 @@ legend {
 .total strong {
   display: block;
   font-family: var(--serif);
-  font-size: 1.6rem;
+  font-size: var(--t-l);
   color: var(--tinta);
 }
 .aviso {
@@ -655,7 +650,7 @@ legend {
   background: #fbf8f2;
   color: var(--tinta);
   box-shadow: 0 40px 80px rgb(22 19 15 / 0.3);
-  animation: aparecer 0.28s var(--ease);
+  animation: aparecer 0.28s var(--ease-salida);
 }
 .aviso::backdrop {
   background: rgb(22 19 15 / 0.45);
@@ -667,7 +662,7 @@ legend {
   gap: 1rem;
 }
 .aviso-cuerpo h2 {
-  font-size: 2rem;
+  font-size: var(--t-xl);
   margin: 0;
 }
 .aviso-cuerpo p {

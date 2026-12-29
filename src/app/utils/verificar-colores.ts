@@ -16,7 +16,8 @@
  */
 import { PRODUCTOS } from '../data/productos.data';
 import { CapaPrenda, ColorProducto, Producto, ZONAS, Zona } from '../models/producto.model';
-import { aRgb, cargar, colorDeCapa, colorearPrenda, leerPixeles, luminancia, medirLuzDe } from './colorear';
+import { Luz, aRgb, cargar, colorDeCapa, colorearPrenda, leerPixeles, luminancia, medirLuzDe, pixelesPintados } from './colorear';
+import { usaP3 } from './p3';
 import { GROSOR_TRAZO_FINO, contraste, luzRelativa, tintaLegible } from './logos';
 
 /** Distancia máxima de cromaticidad (r/(r+g+b), g/(r+g+b)) frente al color objetivo: absorbe compresión WebP. */
@@ -99,9 +100,20 @@ function dist(a: [number, number], b: [number, number]): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-async function pixelesDe(url: string, ancho: number, alto: number): Promise<Uint8ClampedArray> {
-  const px = leerPixeles(await cargar(url), ancho, alto);
+/**
+ * Píxeles de una variante. Si la imagen es P3, lo pintado se lee en display-p3 (los mismos números que se escribieron)
+ * y lo conservado en sRGB, para compararlo con la foto.
+ */
+async function pixelesDe(url: string, luz: Luz, hex: string, capas: readonly CapaPrenda[]): Promise<Uint8ClampedArray> {
+  const { ancho, alto } = luz;
+  const img = await cargar(url);
+  const px = leerPixeles(img, ancho, alto);
   if (!px) throw new Error('sin canvas');
+  if (usaP3()) {
+    const p3 = leerPixeles(img, ancho, alto, 'display-p3')!;
+    const pintado = pixelesPintados(luz, hex, capas);
+    for (let i = 0; i < pintado.length; i++) if (pintado[i]) px.set(p3.subarray(i * 4, i * 4 + 4), i * 4);
+  }
   return px;
 }
 
@@ -186,7 +198,7 @@ export async function verificarCamisa(p: Producto): Promise<FilaReporte[]> {
 
   const estados = [ORIGINAL, ...p.colores];
   for (const nuevo of p.colores) {
-    const out = await pixelesDe(await colorearPrenda(p.recorte!, nuevo.hex, capas), ancho, alto);
+    const out = await pixelesDe(await colorearPrenda(p.recorte!, nuevo.hex, capas), luz, nuevo.hex, capas);
     const medianaZona: Partial<Record<Zona, [number, number]>> = {};
 
     /* Sin rellenar: píxel de tela que se pinta y quedó igual que en la foto (también en bordes y costuras, que la
@@ -344,10 +356,11 @@ export async function verificarCamisa(p: Producto): Promise<FilaReporte[]> {
       }
     }
 
-    /* Mangas: mismo tono que el cuerpo */
+    /* Mangas: mismo tono que el cuerpo (salvo si su capa lleva un color propio, como el relleno de la B y la S de Albein) */
     const mc = medianaZona.mangas;
     const cc = medianaZona.cuerpo;
-    if (mc && cc && dist(mc, cc) > 0.02) {
+    const mangasSigueAlCuerpo = p.capas?.find((c) => c.zona === 'mangas')?.colorPorVariante === 'variante';
+    if (mangasSigueAlCuerpo && mc && cc && dist(mc, cc) > 0.02) {
       for (const f of filas) {
         if (f.zona === 'mangas' && f.nuevo === nuevo.nombre) {
           f.resultado = 'FALLA';
@@ -460,7 +473,7 @@ export async function auditoriaCompleta(slugs?: string[]): Promise<{ filas: Fila
     const cobertura = (100 * cubiertos) / visibles;
 
     for (const nuevo of p.colores) {
-      const out = await pixelesDe(await colorearPrenda(p.recorte, nuevo.hex, capas), ancho, alto);
+      const out = await pixelesDe(await colorearPrenda(p.recorte, nuevo.hex, capas), luz, nuevo.hex, capas);
       filas.push({
         camisa: p.nombre, zona: 'silueta', nuevo: nuevo.nombre, deltaE: null, cobertura: redondear(cobertura),
         manchas: 0, bordeSinCubrir: sinCubrir,
@@ -477,6 +490,7 @@ export async function auditoriaCompleta(slugs?: string[]): Promise<{ filas: Fila
         const R = 3;
         const dMed: number[] = [];
         const mMed: number[] = [];
+        const vMed: number[] = [];
         for (let i = R * ancho; i < n - R * ancho; i++) {
           if (zona[i] !== z || foto[i * 4 + 3] < 128) continue;
           const x = i % ancho;
@@ -485,16 +499,22 @@ export async function auditoriaCompleta(slugs?: string[]): Promise<{ filas: Fila
           for (let c = 0; c < 3; c++) canales[c].push(out[i * 4 + c]);
           dMed.push(luz.delta[i]);
           mMed.push(luz.media[i]);
+          vMed.push(luz.volumenTela[i]);
         }
         if (canales[0].length < 60) continue; // zona sin área plana (tiras angostas): no hay color plano que medir
         const plano: [number, number, number] = [mediana(canales[0]), mediana(canales[1]), mediana(canales[2])];
-        const dE = deltaE(plano, aRgb(color));
+        /* Una capa plana sigue la luz de la tela de alrededor (volumenTela), no el HEX exacto: se compara con HEX × esa luz */
+        const hex = aRgb(color);
+        const tope = Math.min(1.3, 255 / Math.max(...hex, 1));
+        const v = capa?.plana ? Math.min(tope, mediana(vMed)) : 1;
+        const objetivo = hex.map((c) => Math.round(c * v)) as [number, number, number];
+        const dE = deltaE(plano, objetivo);
         const peor = peorMancha.get(`${nombreZona}|${nuevo.nombre}`) ?? { m: 0, nota: '' };
         const ok = dE <= MAX_DELTA_E && peor.m <= MAX_MANCHA;
         filas.push({
           camisa: p.nombre, zona: nombreZona, nuevo: nuevo.nombre, deltaE: redondear(dE), cobertura: null,
           manchas: peor.m, bordeSinCubrir: null, resultado: ok ? 'OK' : 'FALLA',
-          nota: dE > MAX_DELTA_E ? `color plano rgb(${plano.join(',')}) vs ${color}, ΔE ${redondear(dE)}, delta ${redondear(mediana(dMed))}, media ${redondear(mediana(mMed))}` : peor.m > MAX_MANCHA ? peor.nota || 'manchas' : '',
+          nota: dE > MAX_DELTA_E ? `color plano rgb(${plano.join(',')}) vs ${color}${capa?.plana ? ` × luz ${redondear(v)}` : ''}, ΔE ${redondear(dE)}, delta ${redondear(mediana(dMed))}, media ${redondear(mediana(mMed))}` : peor.m > MAX_MANCHA ? peor.nota || 'manchas' : '',
         });
       }
     }

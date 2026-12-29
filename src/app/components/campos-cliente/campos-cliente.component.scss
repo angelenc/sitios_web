@@ -3,10 +3,10 @@
   gap: 1rem;
 }
 .campo small {
-  font-weight: 500;
+  font-weight: 400;
 }
 .contador {
   justify-self: end;
-  font: 500 0.72rem/1 var(--mono);
+  font: 600 var(--t-xs)/1 var(--sans);
   color: var(--tinta-3);
 }

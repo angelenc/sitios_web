@@ -15,10 +15,10 @@ interface Estilo {
 /** Cada palabra entra con un tamaño, posición, color y peso distinto. */
 const ESTILOS: Estilo[] = [
   { s: 1.0, x: 0, y: 0, c: 'var(--tinta)', w: 400, it: 'normal' },
-  { s: 1.6, x: -0.3, y: -0.1, c: 'var(--acento)', w: 300, it: 'italic' },
-  { s: 0.72, x: 0.6, y: 0.2, c: 'var(--tinta-3)', w: 500, it: 'normal' },
+  { s: 1.6, x: -0.3, y: -0.1, c: 'var(--acento)', w: 400, it: 'italic' },
+  { s: 0.72, x: 0.6, y: 0.2, c: 'var(--tinta-3)', w: 400, it: 'normal' },
   { s: 1.3, x: 0.2, y: -0.08, c: 'var(--bosque)', w: 400, it: 'italic' },
-  { s: 1.7, x: -0.1, y: 0.08, c: 'var(--tinta)', w: 300, it: 'normal' },
+  { s: 1.7, x: -0.1, y: 0.08, c: 'var(--tinta)', w: 400, it: 'normal' },
 ];
 
 /**
@@ -63,12 +63,11 @@ const ESTILOS: Estilo[] = [
       font-style: var(--it);
       color: var(--c);
       transform: translate(calc(var(--x) * 1em), calc(var(--y) * 1em));
-      animation: entrar 0.6s var(--ease) both;
+      animation: entrar 0.3s var(--ease-salida) both;
     }
     @keyframes entrar {
       from {
         opacity: 0;
-        filter: blur(12px);
         transform: translate(calc(var(--x) * 1em), calc(var(--y) * 1em)) scale(0.85);
       }
     }

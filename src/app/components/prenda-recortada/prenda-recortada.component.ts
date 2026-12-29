@@ -1,8 +1,8 @@
-import { Component, ElementRef, effect, input, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
 import { CapaPrenda } from '../../models/producto.model';
-import { colorearPrenda, precargarVariantes } from '../../utils/colorear';
+import { colorearPrenda, medirLuzDe, precargarVariantes } from '../../utils/colorear';
 
-const DURACION_FUNDIDO = 280;
+const DURACION_FUNDIDO = 200;
 
 /**
  * Recorte real de la playera (con transparencia) sobre un campo cuadrado.
@@ -18,8 +18,6 @@ const DURACION_FUNDIDO = 280;
     <div class="cuerpo">
       <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" />
       <img #frente class="frente" alt="" aria-hidden="true" decoding="async" />
-      <!-- Destello del cambio de color: recortado a la silueta de la prenda, nunca toca el fondo -->
-      <span #brillo class="brillo" aria-hidden="true"></span>
     </div>
   `,
   styles: `
@@ -37,7 +35,6 @@ const DURACION_FUNDIDO = 280;
       position: relative;
       height: 100%;
       display: inline-block;
-      animation: var(--prenda-animacion, flotar 7s ease-in-out infinite);
     }
     img {
       display: block;
@@ -58,30 +55,6 @@ const DURACION_FUNDIDO = 280;
     .frente:not([src]) {
       display: none;
     }
-    .brillo {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      opacity: 0;
-      -webkit-mask-size: 100% 100%;
-      mask-size: 100% 100%;
-      -webkit-mask-repeat: no-repeat;
-      mask-repeat: no-repeat;
-      background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.6) 50%, transparent 60%) no-repeat;
-      background-size: 260% 100%;
-      background-position: 130% 0;
-      mix-blend-mode: screen;
-    }
-    @keyframes flotar {
-      50% {
-        transform: translateY(-6px);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .cuerpo {
-        animation: none;
-      }
-    }
   `,
 })
 export class PrendaRecortadaComponent {
@@ -98,11 +71,27 @@ export class PrendaRecortadaComponent {
 
   private readonly atras = viewChild.required<ElementRef<HTMLImageElement>>('atras');
   private readonly frente = viewChild.required<ElementRef<HTMLImageElement>>('frente');
-  private readonly brillo = viewChild.required<ElementRef<HTMLSpanElement>>('brillo');
   private fundido: Animation | null = null;
   private turno = 0;
 
   constructor() {
+    /* La luz de la prenda (lo pesado, en un worker) se mide al acercarse la tarjeta a la pantalla: así el primer
+       color que se toca ya solo tiene que pintar. */
+    const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    const destruir = inject(DestroyRef);
+    afterNextRender(() => {
+      const observador = new IntersectionObserver(
+        ([e]) => {
+          if (!e.isIntersecting) return;
+          observador.disconnect();
+          void medirLuzDe(this.src()).catch(() => undefined);
+        },
+        { rootMargin: '600px 0px' },
+      );
+      observador.observe(host);
+      destruir.onDestroy(() => observador.disconnect());
+    });
+
     effect(() => {
       const src = this.src();
       const hex = this.color();
@@ -147,36 +136,10 @@ export class PrendaRecortadaComponent {
     }
     this.fundido = frente.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: DURACION_FUNDIDO,
-      easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       fill: 'forwards',
     });
     this.fundido.finished.then(() => turno === this.turno && this.terminarFundido()).catch(() => undefined);
-    this.destello();
-  }
-
-  /**
-   * Una pasada de luz sobre la tela al cambiar de color, como un tejido que gira hacia la luz. La silueta de la foto
-   * original sirve de máscara solo mientras dura el destello: así las tarjetas en reposo no cargan una máscara por prenda.
-   */
-  private destello(): void {
-    const brillo = this.brillo().nativeElement;
-    const mascara = `url("${this.src()}")`;
-    brillo.style.setProperty('-webkit-mask-image', mascara);
-    brillo.style.setProperty('mask-image', mascara);
-    brillo
-      .animate(
-        [
-          { opacity: 0, backgroundPosition: '130% 0' },
-          { opacity: 1, offset: 0.25 },
-          { opacity: 0, backgroundPosition: '-30% 0' },
-        ],
-        { duration: 900, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
-      )
-      .finished.then(() => {
-        brillo.style.removeProperty('-webkit-mask-image');
-        brillo.style.removeProperty('mask-image');
-      })
-      .catch(() => undefined);
   }
 
   /** Si hay un fundido en curso, la capa de arriba pasa abajo completa y la de arriba se vacía. */

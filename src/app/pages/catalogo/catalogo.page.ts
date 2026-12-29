@@ -11,6 +11,7 @@ import { CatalogoService } from '../../services/catalogo.service';
 import { muestraOriginal } from '../../utils/colores';
 import { normalizar, valor } from '../../utils/texto';
 import { reducirMovimiento } from '../../utils/movimiento';
+import { muestraP3 } from '../../utils/p3';
 
 @Component({
   selector: 'app-catalogo',
@@ -31,6 +32,7 @@ export class CatalogoPage {
 
   protected readonly valor = valor;
   protected readonly muestraOriginal = muestraOriginal;
+  protected readonly muestraP3 = muestraP3;
   protected readonly categorias = ['Todas', 'Hombre', 'Mujer', 'Camisas', 'Equipo alimenticio', 'Gorras'];
   protected readonly materiales = ['Pique', 'Dry fit', '50% poliéster', '50% algodón', '1 bordado', 'Tallas 28 a 48'];
   protected readonly palabrasMateriales = ['Piqué.', 'Dry fit.', 'Algodón.', 'Poliéster.', 'Bordado.'];
@@ -112,9 +114,30 @@ export class CatalogoPage {
   /** true mientras la prenda destacada se desvanece; la nueva entra con fundido al terminar. */
   protected readonly ocultando = signal(false);
 
+  /** true tras la primera entrada de las tarjetas: al filtrar o buscar ya no se repite. */
+  protected readonly cargado = signal(false);
+
+  /** true cuando «Cómo cotizar» entra en pantalla: ahí empieza a dibujarse el trazo de los iconos. */
+  protected readonly pasosVisibles = signal(false);
+
   constructor() {
     const destruir = inject(DestroyRef);
     afterNextRender(() => {
+      const pasos = document.getElementById('como-cotizar');
+      if (pasos) {
+        const observador = new IntersectionObserver(
+          ([e]) => {
+            if (!e.isIntersecting) return;
+            this.pasosVisibles.set(true);
+            observador.disconnect();
+          },
+          { threshold: 0.3 },
+        );
+        observador.observe(pasos);
+        destruir.onDestroy(() => observador.disconnect());
+      }
+      const entrada = window.setTimeout(() => this.cargado.set(true), 800);
+      destruir.onDestroy(() => clearTimeout(entrada));
       if (reducirMovimiento() || this.destacados.length < 2) return;
       let pendiente = 0;
       const cambiar = () => {
@@ -123,7 +146,7 @@ export class CatalogoPage {
           this.indiceDestacado.update((i) => (i + 1) % this.destacados.length);
           /* Breve pausa para que la prenda nueva nazca invisible y luego aparezca */
           pendiente = window.setTimeout(() => this.ocultando.set(false), 40);
-        }, 500);
+        }, 300);
       };
       const id = window.setInterval(cambiar, 4500);
       destruir.onDestroy(() => {

@@ -20,12 +20,12 @@ export class ImantarDirective {
     const r = this.el.getBoundingClientRect();
     const x = (evento.clientX - r.left - r.width / 2) * 0.22;
     const y = (evento.clientY - r.top - r.height / 2) * 0.22;
-    this.el.style.transition = 'transform 0.2s ease-out';
+    this.el.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
     this.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 
   soltar(): void {
-    this.el.style.transition = 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)';
+    this.el.style.transition = 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
     this.el.style.transform = '';
   }
 }

@@ -13,12 +13,12 @@
 
     <label class="campo">
       <span>Usuario</span>
-      <input formControlName="usuario" autocomplete="username" />
+      <input formControlName="usuario" autocomplete="username" maxlength="100" />
     </label>
 
     <label class="campo">
       <span>Clave</span>
-      <input type="password" formControlName="clave" autocomplete="current-password" />
+      <input type="password" formControlName="clave" autocomplete="current-password" maxlength="100" />
     </label>
 
     @if (mensajeAcceso(); as mensaje) {

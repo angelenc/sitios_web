@@ -24,13 +24,20 @@
   --bosque: var(--pavo-profundo);
   --neon: var(--cielo);
   --radio: 18px;
-  /* Curvas de Emil Kowalski: ease-out fuerte para entradas, ease-in-out para lo que se mueve en pantalla */
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* ease-out para entradas y respuestas, ease-in-out para lo que se mueve en pantalla. Nunca ease-in */
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --sombra-tarjeta: 0 1px 0 rgb(22 20 17 / 0.04), 0 18px 40px -24px rgb(22 20 17 / 0.28);
-  --sans: 'Geist', system-ui, sans-serif;
-  --mono: 'Geist Mono', ui-monospace, monospace;
-  --serif: 'Instrument Serif', Georgia, serif;
+  --sans: 'Source Sans 3', system-ui, sans-serif;
+  --serif: 'Fraunces', Georgia, serif;
+  /* Escala tipográfica fluida (6 pasos) y pesos: solo 400 (texto y títulos) y 600 (énfasis e interfaz) */
+  --t-xs: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+  --t-s: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
+  --t-m: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --t-l: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+  --t-xl: clamp(2rem, 1.5rem + 2vw, 3.25rem);
+  --t-xxl: clamp(2.75rem, 1.4rem + 5.6vw, 6rem);
+  --espaciado-rotulo: 0.08em;
   color-scheme: light;
 }
 
@@ -42,13 +49,14 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  font-optical-sizing: auto;
 }
 
 body {
   margin: 0;
   background: var(--papel);
   color: var(--tinta);
-  font: 400 16px/1.55 var(--sans);
+  font: 400 var(--t-m)/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -71,7 +79,8 @@ h3 {
   font-family: var(--serif);
   font-weight: 400;
   letter-spacing: -0.015em;
-  line-height: 1;
+  line-height: 1.1;
+  text-wrap: balance;
   margin: 0;
 }
 
@@ -82,6 +91,13 @@ h3 {
 
 p {
   margin: 0;
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+
+b,
+strong {
+  font-weight: 600;
 }
 
 /* Las fotos de las camisas no se arrastran, seleccionan ni guardan desde la página */
@@ -107,9 +123,7 @@ textarea {
   border: 1px solid var(--linea);
   border-radius: 14px;
   background: #fbf8f2;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+  transition: border-color 0.2s;
 
   &:focus {
     outline: none;
@@ -126,8 +140,8 @@ input[type='radio'] {
   display: grid;
   gap: 0.4rem;
   min-width: 0;
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: var(--t-s);
+  font-weight: 600;
   color: var(--tinta-2);
 }
 
@@ -143,17 +157,16 @@ input[type='radio'] {
   padding: 0.95rem 1.5rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: 600;
+  font-size: var(--t-s);
   text-decoration: none; /* también cuando es un enlace con aspecto de botón */
   cursor: pointer;
   transition:
-    translate 0.22s var(--ease),
-    scale 0.16s var(--ease),
-    box-shadow 0.25s var(--ease),
-    background 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease;
+    translate 0.2s var(--ease-salida),
+    scale 0.16s var(--ease-salida),
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
   &:disabled {
     opacity: 0.5;
     cursor: wait;
@@ -175,7 +188,7 @@ input[type='radio'] {
     z-index: -1;
     background: var(--acento);
     transform: translateX(-101%);
-    transition: transform 0.45s var(--ease);
+    transition: transform 0.25s var(--ease-salida);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled)::before {
@@ -189,8 +202,10 @@ input[type='radio'] {
   border-color: var(--linea);
   color: var(--tinta);
 
-  &:hover {
-    border-color: var(--tinta);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--tinta);
+    }
   }
 }
 
@@ -201,12 +216,11 @@ input[type='radio'] {
  */
 :where(button, a.boton, .carrito, .cabecera nav a) {
   transition:
-    translate 0.22s var(--ease),
-    scale 0.16s var(--ease),
-    box-shadow 0.25s var(--ease),
-    background-color 0.25s ease,
-    border-color 0.25s ease,
-    color 0.25s ease,
+    translate 0.2s var(--ease-salida),
+    scale 0.16s var(--ease-salida),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
     opacity 0.2s ease;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -222,7 +236,7 @@ input[type='radio'] {
 }
 :where(button:not(:disabled), a.boton, .carrito, .cabecera nav a):active {
   translate: 0 0;
-  scale: 0.95;
+  scale: 0.97;
   transition-duration: 0.08s;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -258,8 +272,8 @@ textarea:focus-visible {
 }
 
 .reveal {
-  animation: subir 0.9s var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
+  animation: subir 0.3s var(--ease-salida) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
 
 @keyframes subir {
@@ -279,11 +293,11 @@ textarea:focus-visible {
   animation: 0.18s ease-out both salir-pagina;
 }
 ::view-transition-new(root) {
-  animation: 0.32s var(--ease) both entrar-pagina;
+  animation: 0.28s var(--ease-salida) both entrar-pagina;
 }
 ::view-transition-group(*) {
-  animation-duration: 0.4s;
-  animation-timing-function: var(--ease);
+  animation-duration: 0.3s;
+  animation-timing-function: var(--ease-salida);
 }
 @keyframes salir-pagina {
   to {
@@ -303,9 +317,17 @@ textarea:focus-visible {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* «*» no alcanza a las transiciones de página */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
@@ -313,7 +335,7 @@ textarea:focus-visible {
 .migas {
   display: flex;
   gap: 0.5rem;
-  font-size: 0.88rem;
+  font-size: var(--t-s);
   color: var(--tinta-3);
   margin-bottom: 1.5rem;
 }
@@ -323,12 +345,81 @@ textarea:focus-visible {
   border-bottom: 1px solid transparent;
   transition: border-color 0.2s;
 }
-.migas a:hover {
-  border-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .migas a:hover {
+    border-color: currentColor;
+  }
 }
 .error {
   color: #a33a1c;
-  font-size: 0.82rem;
+  font-size: var(--t-xs);
   margin: 0.3rem 0 0;
 }
 
+/* Rótulo de sección del catálogo, con puntada debajo */
+.etiqueta-seccion {
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  letter-spacing: var(--espaciado-rotulo);
+  text-transform: uppercase;
+  color: var(--tinta-3);
+  margin: 0 0 1.5rem;
+}
+/* Subrayado en puntada bajo cada rótulo de sección */
+.etiqueta-seccion::after {
+  content: '';
+  display: block;
+  width: 56px;
+  margin-top: 0.65rem;
+  border-top: 2px dashed var(--acento);
+}
+
+/* Predeterminado: círculo partido que sugiere "los colores de fábrica" */
+.punto.original {
+  background: conic-gradient(var(--tinta) 0 50%, var(--tarjeta) 0 100%);
+}
+
+/* Muestras de color: el hex y, solo en pantallas de gama amplia, los mismos números como Display-P3 */
+.muestra {
+  background: var(--muestra);
+}
+@media (color-gamut: p3) {
+  .muestra {
+    background: var(--muestra-p3, var(--muestra));
+  }
+}
+
+/* «Cómo cotizar»: el trazo de los iconos se dibuja una vez al llegar a la sección y se queda dibujado */
+.pasos .lista-pasos path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.pasos.visible .lista-pasos path {
+  animation: dibujar 1.6s ease-in-out both;
+  animation-delay: calc(var(--i) * 0.5s);
+}
+@keyframes dibujar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pasos .lista-pasos path,
+  .pasos.visible .lista-pasos path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Catálogo sin resultados */
+.resultados .vacio {
+  text-align: center;
+  padding: 4rem 1rem;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  color: var(--tinta-2);
+}

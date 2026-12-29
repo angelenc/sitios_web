@@ -34,7 +34,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       border-radius: 14px;
       background: rgb(251 248 242 / 0.94);
       box-shadow: 0 18px 40px rgb(22 19 15 / 0.08);
-      animation: var(--tercio-entrada, entrar 0.7s var(--ease) 0.1s both);
+      animation: var(--tercio-entrada, entrar 0.3s var(--ease-salida) both);
     }
     .barra {
       align-self: stretch;
@@ -43,21 +43,21 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       border-radius: 2px;
       background: var(--acento);
       transform-origin: top;
-      animation: var(--tercio-barra, crecer 0.6s var(--ease) 0.25s both);
+      animation: var(--tercio-barra, crecer 0.3s var(--ease-salida) both);
     }
     .texto {
       min-width: 0;
     }
     .titulo {
       font-family: var(--serif);
-      font-size: 1.35rem;
+      font-size: var(--t-l);
       line-height: 1.1;
       color: var(--tinta);
     }
     .detalle {
       margin-top: 0.2rem;
-      font-family: var(--mono);
-      font-size: 0.7rem;
+      font-family: var(--sans);
+      font-size: var(--t-xs);
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--tinta-3);
@@ -65,8 +65,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .dato {
       margin-left: auto;
       padding-left: 0.5rem;
-      font-family: var(--mono);
-      font-size: 0.78rem;
+      font-family: var(--sans);
+      font-size: var(--t-xs);
       color: var(--acento);
       white-space: nowrap;
     }

@@ -13,6 +13,10 @@ spring.mail.username=CAMBIAR
 spring.mail.password=CAMBIAR
 # Copia para quien levanta el servicio (en la prueba, tu mismo correo)
 app.correo-servicio=CAMBIAR
+# Correo de prueba: déjala con tu correo para probar en local; vacía en producción.
+app.correo-prueba=
+# Orígenes web permitidos (variable CORS_ORIGENES en producción, con el dominio real); por defecto, cualquier puerto de localhost.
+# app.cors.origenes=http://localhost:*
 
 # Cifrado de datos personales en la base (AES-256). GUARDA UNA COPIA de esta línea fuera del proyecto:
 # sin ella, nombre, correo y dirección de los clientes no se pueden recuperar.

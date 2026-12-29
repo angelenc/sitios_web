@@ -110,13 +110,41 @@ function alimenticia(
 }
 
 /**
+ * Albein: el hilo de las letras (U negra, B y S marino) se conserva tal cual de la foto (zona «logos»). Su contorno es la
+ * zona «interior», que toma un tono claro del color de la gorra (mitad color, mitad blanco), liso: como un bordado
+ * universitario, relleno oscuro y filo claro que armoniza con la tela, uniforme con cualquier color. La tela pegada al
+ * contorno (zona «detalles») es el color de la gorra liso: ahí la foto tiene filos grises y la sombra del relieve, que se
+ * verían como manchas.
+ */
+function tonoClaro(hex: string): string {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return '#' + c.map((v) => Math.round(v + (255 - v) * 0.55).toString(16).padStart(2, '0')).join('');
+}
+const CAPAS_ALBEIN: readonly CapaPrenda[] = CAPAS_POLO.map((c) => {
+  if (c.zona === 'interior') {
+    return { ...c, colorPorVariante: Object.fromEntries(COLORES.map((k) => [k.hex.toLowerCase(), tonoClaro(k.hex)])), plana: true };
+  }
+  if (c.zona === 'detalles') return { ...c, colorPorVariante: 'variante', plana: true };
+  // Puente de hilo en la cintura de la B (ver PUENTE_B en generar_mascaras_gorras.py): el marino medio de la B, liso
+  if (c.zona === 'mangas') return { ...c, colorPorVariante: Object.fromEntries(COLORES.map((k) => [k.hex.toLowerCase(), '#333845'])), plana: true };
+  return c;
+});
+
+/**
  * Gorras (página 77 del catálogo: Moun, Albein y Gerou, las tres en una sola foto). Mismo esquema que las demás prendas:
  * recorte propio en public/gorras-recorte/<clave>.webp y mapa de zonas en public/gorras-mascaras/<clave>.png
  * (scripts/recortar_gorras.py y scripts/generar_mascaras_gorras.py). La tela de toda la gorra (copa y visera) toma el color
  * elegido; el bordado (Albein «UBS», Gerou de la taquería) se conserva. El catálogo no trae tela ni precio de las gorras y
  * repite sus dos tablas de tallas, igual que en el resto de las prendas.
  */
-function gorra(clave: string, nombre: string, descripcion: string, palabras: string, sin = ''): Producto {
+function gorra(
+  clave: string,
+  nombre: string,
+  descripcion: string,
+  palabras: string,
+  sin = '',
+  capas: readonly CapaPrenda[] = CAPAS_POLO,
+): Producto {
   return {
     slug: `gorra-${clave}`,
     nombre: `Gorra ${nombre}`,
@@ -128,7 +156,7 @@ function gorra(clave: string, nombre: string, descripcion: string, palabras: str
     palabrasClave: `gorra gorras accesorio visera ${clave} ${palabras}`,
     foto: `/gorras/${clave}.jpg`,
     recorte: `/gorras-recorte/${clave}.webp`,
-    capas: CAPAS_POLO,
+    capas,
     tallas: [...TALLAS_HOMBRE, ...TALLAS_MUJER],
     colores: COLORES.filter((c) => c.nombre !== sin),
   };
@@ -229,7 +257,7 @@ const PRENDAS: Producto[] = [
     'Mandil completo con peto y bolsillo, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
     'mandil completo peto pique mesero', 'Negro'),
   gorra('moun', 'Moun', 'Gorra de visera curva en azul marino, sin bordado. Cotiza en el color que necesites.', 'azul marino liso'),
-  gorra('albein', 'Albein', 'Gorra de visera curva en blanco con bordado «UBS» en relieve. Cotiza en el color que necesites.', 'blanca bordado ubs'),
+  gorra('albein', 'Albein', 'Gorra de visera curva en blanco con bordado «UBS» en relieve. Cotiza en el color que necesites.', 'blanca bordado ubs', '', CAPAS_ALBEIN),
   gorra('gerou', 'Gerou', 'Gorra de visera curva en negro con bordado de colores. Cotiza en el color que necesites.', 'negra bordado', 'Negro'),
 ];
 

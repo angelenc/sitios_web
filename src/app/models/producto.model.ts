@@ -43,6 +43,8 @@ export type ColorPorVariante = 'variante' | 'original' | Readonly<Record<string,
 export interface CapaPrenda {
   zona: Zona;
   colorPorVariante: ColorPorVariante;
+  /** true: color liso, sin la luz ni los pliegues de la foto (bordado limpio: contorno y relleno de las letras de Albein). */
+  plana?: boolean;
 }
 
 export interface Producto {

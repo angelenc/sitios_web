@@ -6,6 +6,23 @@ import { API, CORREO_PRUEBA } from '../utils/api';
 
 const CLAVE_SESION = 'uni-equipo';
 
+interface Sesion {
+  token: string;
+  vence: string;
+}
+
+/** La sesión guardada, si sigue vigente. Lo que no lo sea (incluido el formato viejo, que llevaba la clave) se borra. */
+function sesionGuardada(): Sesion | null {
+  try {
+    const sesion = JSON.parse(sessionStorage.getItem(CLAVE_SESION) ?? 'null') as Sesion | null;
+    if (sesion && Date.parse(sesion.vence) > Date.now()) return sesion;
+  } catch {
+    // no era JSON
+  }
+  sessionStorage.removeItem(CLAVE_SESION);
+  return null;
+}
+
 const numero = (id: number, tipo: TipoSolicitud = 'cotizacion') => `${tipo === 'pedido' ? 'PED' : 'COT'}-${String(id).padStart(4, '0')}`;
 const noAutorizado = (e: unknown) => e instanceof HttpErrorResponse && e.status === 401;
 
@@ -13,48 +30,54 @@ const noAutorizado = (e: unknown) => e instanceof HttpErrorResponse && e.status 
 export class ClientesService {
   private readonly http = inject(HttpClient);
 
-  /** Cabecera "Basic …" del equipo; vive solo en esta pestaña (sessionStorage) y se borra al cerrar sesión. */
-  private acceso: string | null = sessionStorage.getItem(CLAVE_SESION);
+  /** Token del equipo (nunca la clave); vive solo en esta pestaña (sessionStorage) y se borra al cerrar sesión. */
+  private sesion = sesionGuardada();
 
   private readonly _clientes = signal<Cliente[]>([]);
   readonly clientes = this._clientes.asReadonly();
   readonly cotizaciones = signal<Cotizacion[]>([]);
-  readonly autenticado = signal(this.acceso !== null);
+  readonly autenticado = signal(this.sesion !== null);
   /** Verdadero si la API no respondió. */
   readonly sinConexion = signal(false);
 
   constructor() {
-    if (this.acceso) {
-      this.cargar().catch((e) => (noAutorizado(e) ? this.salir() : this.sinConexion.set(true)));
+    if (this.sesion) {
+      this.cargar().catch((e) => (noAutorizado(e) ? this.olvidar() : this.sinConexion.set(true)));
     }
   }
 
   /** Devuelve false si el usuario o la clave no son correctos. */
   async iniciarSesion(usuario: string, clave: string): Promise<boolean> {
-    this.acceso = `Basic ${btoa(`${usuario}:${clave}`)}`;
     try {
+      this.sesion = await firstValueFrom(this.http.post<Sesion>(`${API}/equipo/sesion`, { usuario, clave }));
       await this.cargar();
     } catch (e) {
-      this.acceso = null;
+      this.sesion = null;
       if (noAutorizado(e)) return false;
       throw e;
     }
-    sessionStorage.setItem(CLAVE_SESION, this.acceso);
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(this.sesion));
     this.sinConexion.set(false);
     this.autenticado.set(true);
     return true;
   }
 
   salir(): void {
+    // Si el servidor no responde, la sesión se olvida aquí igual y allá vence sola.
+    this.http.post(`${API}/equipo/salir`, null, { headers: this.cabeceras }).subscribe({ error: () => {} });
+    this.olvidar();
+  }
+
+  private olvidar(): void {
     sessionStorage.removeItem(CLAVE_SESION);
-    this.acceso = null;
+    this.sesion = null;
     this._clientes.set([]);
     this.cotizaciones.set([]);
     this.autenticado.set(false);
   }
 
   private get cabeceras(): HttpHeaders {
-    return new HttpHeaders({ Authorization: this.acceso ?? '' });
+    return new HttpHeaders(this.sesion ? { Authorization: `Bearer ${this.sesion.token}` } : {});
   }
 
   private async cargar(): Promise<void> {
@@ -99,7 +122,7 @@ export class ClientesService {
       this._clientes.update((lista) => (lista.some((c) => c.id === cliente.id) ? lista : [...lista, cliente]));
       return cliente;
     } catch (e) {
-      if (noAutorizado(e)) this.salir();
+      if (noAutorizado(e)) this.olvidar();
       throw e;
     }
   }
@@ -108,7 +131,7 @@ export class ClientesService {
     return this.cotizaciones().filter((c) => c.cliente.correo === correo).length;
   }
 
-  /** Envía la solicitud (pública, sin clave). La API guarda una línea por color y manda el correo (hoy, al correo de prueba). */
+  /** Envía la solicitud (pública, sin clave). La API guarda una línea por color y manda el correo. */
   async cotizar(
     datos: Pick<Cotizacion, 'tipo' | 'producto' | 'talla' | 'lineas' | 'cliente'> & { slug: string },
   ): Promise<Cotizacion> {

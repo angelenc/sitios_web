@@ -4,7 +4,7 @@
 }
 .titulo {
   margin: 0 0 1.5rem;
-  font: 400 clamp(2.4rem, 5vw, 3.6rem) / 1 var(--serif);
+  font: 400 var(--t-xl) / 1.1 var(--serif);
 }
 .disposicion {
   display: grid;
@@ -40,16 +40,16 @@
 }
 .datos h2 {
   margin: 0 0 0.2rem;
-  font: 400 1.4rem/1.1 var(--serif);
+  font: 400 var(--t-l)/1.1 var(--serif);
 }
 .datos p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   color: var(--tinta-2);
 }
 .datos .colores {
-  font-family: var(--mono);
-  font-size: 0.8rem;
+  font-family: var(--sans);
+  font-size: var(--t-xs);
   color: var(--tinta);
 }
 .datos .subtotal {
@@ -62,11 +62,13 @@
   border: 1px solid var(--linea);
   border-radius: 999px;
   background: transparent;
-  font: 600 0.85rem/1 var(--sans);
+  font: 600 var(--t-s)/1 var(--sans);
   cursor: pointer;
 }
-.quitar:hover {
-  background: var(--papel-2);
+@media (hover: hover) and (pointer: fine) {
+  .quitar:hover {
+    background: var(--papel-2);
+  }
 }
 .tarjeta-form {
   display: grid;
@@ -79,7 +81,7 @@
 }
 .tarjeta-form h2 {
   margin: 0;
-  font: 400 1.8rem/1 var(--serif);
+  font: 400 var(--t-xl)/1 var(--serif);
 }
 .resumen {
   margin: 0;
@@ -94,7 +96,7 @@
 }
 .confirmacion h2 {
   margin: 0.2rem 0 0.6rem;
-  font: 400 1.8rem/1.1 var(--serif);
+  font: 400 var(--t-xl)/1.1 var(--serif);
 }
 .confirmacion ul {
   margin: 0 0 0.6rem;
@@ -102,14 +104,14 @@
 }
 .kicker {
   margin: 0;
-  font: 500 0.72rem/1 var(--mono);
-  letter-spacing: 0.14em;
+  font: 600 var(--t-xs)/1 var(--sans);
+  letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
   color: #1f6b3a;
 }
 .nota {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--t-s);
   color: var(--tinta-2);
 }
 .vacio {
@@ -138,6 +140,6 @@
   border: 1px solid var(--linea);
   border-radius: 10px;
   background: #fbf8f2;
-  font: 600 0.9rem/1 var(--sans);
+  font: 600 var(--t-s)/1 var(--sans);
 }
 

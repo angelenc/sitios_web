@@ -1,5 +1,6 @@
 ﻿import { CapaPrenda, ZONAS } from '../models/producto.model';
 import { LogosMedidos, medirLogos, pintarLogos } from './logos';
+import { conservarEnP3, usaP3 } from './p3';
 
 /**
  * Vista previa de variantes de color sobre el recorte real de la playera, pintada por capas.
@@ -19,6 +20,8 @@ const RADIO_PLIEGUE = 18;
 const RADIO_BORDE_LOGO = 2;
 /** Cuánto se traslada la sombra de la foto al color nuevo (1 = misma intensidad). */
 const INTENSIDAD_PLIEGUE = 0.9;
+/** Radio (px) de la transición entre una zona lisa y la tela con la luz de la foto. */
+const RADIO_TRANSICION = 6;
 /** Cuánto de la luz amplia de la foto (volumen del cuerpo, no los pliegues) pasa al color nuevo. */
 const VOLUMEN = 0.6;
 /** Tope de la luz de referencia de los pliegues (ver pintarPixeles). */
@@ -53,6 +56,13 @@ export interface Luz {
   media: Float32Array;
   /** Volumen amplio de la prenda (factor de luz, mediana 1): costados y bajo el pecho más oscuros. */
   volumen: Float32Array;
+  /**
+   * Volumen de la tela del cuerpo (zona 2) extendido por debajo de lo que no es cuerpo: la luz que tendría la tela ahí sin
+   * los filos ni la sombra de un bordado. Lo usan las capas planas, para que su color siga la luz de la prenda alrededor.
+   */
+  volumenTela: Float32Array;
+  /** 0..1: cercanía a la zona 4 (desenfocada). Si esa zona es plana, la tela de alrededor pasa de a poco a lisa (sin halo). */
+  cercaDetalles: Float32Array;
   /** Píxeles del contorno de botones y piezas conservadas: mezcla de pieza y fondo que se rehace con el color nuevo. */
   bordeLogo: BordeLogo;
   /** Logos separados en tinta y tela de la foto (ver logos.ts). */
@@ -333,7 +343,7 @@ export function colorDeCapa(capa: CapaPrenda, hex: string): string | null {
 
 /** URL (blob) de la prenda en ese color, capa por capa. Si algo falla devuelve la foto original. */
 export function colorearPrenda(src: string, hex: string, capas: readonly CapaPrenda[]): Promise<string> {
-  const clave = `${src}|${hex.toLowerCase()}|${JSON.stringify(capas)}`;
+  const clave = `${src}|${hex.toLowerCase()}|${JSON.stringify(capas)}|${usaP3()}`;
   let url = variantes.get(clave);
   if (!url) {
     url = medirLuzDe(src)
@@ -368,6 +378,8 @@ export function medirLuzDe(src: string): Promise<Luz | null> {
   let luz = luces.get(src);
   if (!luz) {
     luz = Promise.all([cargar(src), cargar(mapaDe(src))]).then(([img, mapa]) => medirLuz(img, mapa));
+    // Un fallo no se guarda: la siguiente vez se reintenta
+    luz.catch(() => luces.delete(src));
     luces.set(src, luz);
   }
   return luz;
@@ -383,25 +395,68 @@ export function cargar(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function leerPixeles(img: HTMLImageElement, ancho: number, alto: number): Uint8ClampedArray | null {
+export function leerPixeles(img: HTMLImageElement, ancho: number, alto: number, colorSpace: PredefinedColorSpace = 'srgb'): Uint8ClampedArray | null {
   const lienzo = document.createElement('canvas');
   lienzo.width = ancho;
   lienzo.height = alto;
-  const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+  const ctx = lienzo.getContext('2d', { willReadFrequently: true, colorSpace });
   if (!ctx) return null;
   ctx.imageSmoothingEnabled = false; // el mapa se lee sin interpolar: bordes nítidos
   ctx.drawImage(img, 0, 0, ancho, alto);
   return ctx.getImageData(0, 0, ancho, alto).data;
 }
 
-function medirLuz(img: HTMLImageElement, mapa: HTMLImageElement): Luz | null {
+/** Píxeles de la foto y del mapa de zonas: lo único que necesita el cálculo de la luz (corre en un worker). */
+interface PixelesLuz {
+  foto: Uint8ClampedArray;
+  pm: Uint8ClampedArray;
+  ancho: number;
+  alto: number;
+}
+
+/**
+ * Mide la luz en un worker: es la parte pesada (más de un segundo en el hilo principal) y bloqueaba la página al
+ * tocar el primer color de una tarjeta. Sin Worker (pruebas, navegador antiguo) se calcula aquí, como antes.
+ */
+let worker: Worker | null | undefined;
+const pendientes = new Map<number, (luz: Luz | null) => void>();
+let siguienteId = 0;
+
+function trabajador(): Worker | null {
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL('./colorear.worker', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<{ id: number; luz: Luz | null }>) => {
+        pendientes.get(data.id)?.(data.luz);
+        pendientes.delete(data.id);
+      };
+      worker.onerror = () => {
+        worker = null; // shortcut: si el worker falla, lo que esté en curso queda sin resolver; se recarga la página
+      };
+    } catch {
+      worker = null;
+    }
+  }
+  return worker ?? null;
+}
+
+function medirLuz(img: HTMLImageElement, mapa: HTMLImageElement): Promise<Luz | null> {
   const ancho = img.naturalWidth;
   const alto = img.naturalHeight;
-  const n = ancho * alto;
   const foto = leerPixeles(img, ancho, alto);
   const pm = leerPixeles(mapa, ancho, alto);
-  if (!foto || !pm) return null;
+  if (!foto || !pm) return Promise.resolve(null);
+  const w = trabajador();
+  if (!w) return Promise.resolve(medirLuzDePixeles({ foto, pm, ancho, alto }));
+  return new Promise((resolver) => {
+    const id = siguienteId++;
+    pendientes.set(id, resolver);
+    w.postMessage({ id, foto, pm, ancho, alto }, [foto.buffer, pm.buffer]);
+  });
+}
 
+export function medirLuzDePixeles({ foto, pm, ancho, alto }: PixelesLuz): Luz | null {
+  const n = ancho * alto;
   const zona = new Uint8Array(n);
   const lum = new Float32Array(n);
   let total = 0;
@@ -525,6 +580,10 @@ function medirLuz(img: HTMLImageElement, mapa: HTMLImageElement): Luz | null {
     }
   }
   centrarVolumen(volumen, zona);
+  const volumenTela = extenderVolumenTela(volumen, zona, ancho, alto);
+  const enDetalles = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (zona[i] === 4) enDetalles[i] = 1;
+  const cercaDetalles = desenfocar(desenfocar(enDetalles, ancho, alto, RADIO_TRANSICION), ancho, alto, RADIO_TRANSICION);
 
   limitarTextura(delta, zona, ancho, alto);
   centrarPorZona(delta, media, zona, ancho, alto);
@@ -535,7 +594,34 @@ function medirLuz(img: HTMLImageElement, mapa: HTMLImageElement): Luz | null {
 
   /* El mapa marca también el halo de alfa bajo del recorte; los píxeles fuera de toda zona quedan en 0 */
   for (let i = 0; i < n; i++) if (Math.round(pm[i * 4] / PASO_ZONA) === ZONAS.length + 1) zona[i] = ZONAS.length + 1;
-  return { ancho, alto, foto, zona, delta, media, volumen, bordeLogo, logos, ...botones };
+  return { ancho, alto, foto, zona, delta, media, volumen, volumenTela, cercaDetalles, bordeLogo, logos, ...botones };
+}
+
+/** Media del volumen del cuerpo (zona 2) alrededor de cada píxel, pesada solo con píxeles de cuerpo (≈ 36 px de alcance). */
+function extenderVolumenTela(volumen: Float32Array, zona: Uint8Array, ancho: number, alto: number): Float32Array {
+  const n = ancho * alto;
+  const peso = new Float32Array(n);
+  const valor = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (zona[i] !== 2) continue;
+    peso[i] = 1;
+    valor[i] = volumen[i];
+  }
+  const p = suavizar(peso, ancho, alto);
+  const v = suavizar(valor, ancho, alto);
+  // Donde no hay cuerpo cerca (entre letras y el borde de la prenda) se pasa de a poco a una media más amplia: con un
+  // valor fijo quedaba un rectángulo de otro tono (el alcance del desenfoque de caja es rectangular)
+  const RADIO_AMPLIO = 60;
+  const p2 = desenfocar(desenfocar(peso.slice(), ancho, alto, RADIO_AMPLIO), ancho, alto, RADIO_AMPLIO);
+  const v2 = desenfocar(desenfocar(valor.slice(), ancho, alto, RADIO_AMPLIO), ancho, alto, RADIO_AMPLIO);
+  const salida = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const cerca = p[i] > 1e-6 ? v[i] / p[i] : 1;
+    const amplia = p2[i] > 1e-6 ? v2[i] / p2[i] : 1;
+    const w = p[i] / (p[i] + 0.05);
+    salida[i] = w * cerca + (1 - w) * amplia;
+  }
+  return salida;
 }
 
 /**
@@ -592,12 +678,14 @@ function centrarPorZona(delta: Float32Array, media: Float32Array, zona: Uint8Arr
 
 /** Píxeles de la prenda en `hex`, capa por capa: color × luz. Se parte siempre de una copia limpia de la foto. */
 export function pintarPixeles(luz: Luz, hex: string, capas: readonly CapaPrenda[]): Uint8ClampedArray<ArrayBuffer> {
-  const { foto, zona, delta, media, volumen } = luz;
+  const { foto, zona, delta, media, volumen, volumenTela, cercaDetalles } = luz;
   const px = new Uint8ClampedArray(foto);
   /* Color resuelto por zona (índice = número de zona) */
   const porZona: ([number, number, number, number, number] | null)[] = [null];
+  const planaZona: boolean[] = [false];
   for (const nombre of ZONAS) {
     const capa = capas.find((c) => c.zona === nombre);
+    planaZona.push(!!capa?.plana);
     const color = capa ? colorDeCapa(capa, hex) : null;
     if (!color) {
       porZona.push(null);
@@ -611,12 +699,26 @@ export function pintarPixeles(luz: Luz, hex: string, capas: readonly CapaPrenda[
     const destino = porZona[zona[i]];
     if (!destino) continue;
     const [r, g, b, luzColor, tope] = destino;
+    if (planaZona[zona[i]]) {
+      // Capa plana: el color tal cual, solo con el volumen amplio (sin pliegues ni sombras de relieve de la foto)
+      const k = i * 4;
+      const v = Math.min(tope, volumenTela[i]);
+      px[k] = r * v;
+      px[k + 1] = g * v;
+      px[k + 2] = b * v;
+      continue;
+    }
     /* Pliegues: contraste de la foto frente a su luz local. Si la foto era más oscura que el color nuevo (negro →
        amarillo) se mide contra una luz intermedia: contra la del color claro los pliegues casi desaparecían (tela
        plana, como dibujada) y contra la de la foto negra el grano del tejido se volvía motas */
     const referencia = Math.max(media[i], Math.min(luzColor, LUZ_PLIEGUE));
     // Tope de brillo: ningún canal pasa de 255 (aclarar hacia blanco volvía rosado el rojo y se salía de tono)
-    const sombra = Math.min(tope, Math.max(0.35, volumen[i] * (1 + (delta[i] * INTENSIDAD_PLIEGUE) / referencia)));
+    let sombra = Math.min(tope, Math.max(0.35, volumen[i] * (1 + (delta[i] * INTENSIDAD_PLIEGUE) / referencia)));
+    if (planaZona[4] && cercaDetalles[i] > 0) {
+      // Junto a una zona lisa (tela que rodea un bordado) la luz de la foto se funde con la lisa: sin borde visible
+      const w = Math.min(1, cercaDetalles[i] * 2);
+      sombra = w * Math.min(tope, volumenTela[i]) + (1 - w) * sombra;
+    }
     const k = i * 4;
     px[k] = r * sombra;
     px[k + 1] = g * sombra;
@@ -801,13 +903,27 @@ function mezclarFronteras(luz: Luz, px: Uint8ClampedArray, pintada: (z: number) 
   px.set(salida);
 }
 
+/** 1 en los píxeles cuyo color sale de la variante: zona pintada o botón a juego con su tela. */
+export function pixelesPintados({ zona, botonesTenidos }: Luz, hex: string, capas: readonly CapaPrenda[]): Uint8Array {
+  const zonas = [false, ...ZONAS.map((nombre) => capas.some((c) => c.zona === nombre && colorDeCapa(c, hex) !== null))];
+  const pintado = new Uint8Array(zona.length);
+  for (let i = 0; i < zona.length; i++) if (zonas[zona[i]]) pintado[i] = 1;
+  botonesTenidos.idx.forEach((i, j) => {
+    if (zonas[botonesTenidos.vecina[j]]) pintado[i] = 1;
+  });
+  return pintado;
+}
+
 function pintar(luz: Luz, hex: string, capas: readonly CapaPrenda[]): Promise<string> {
   const lienzo = document.createElement('canvas');
   lienzo.width = luz.ancho;
   lienzo.height = luz.alto;
-  const ctx = lienzo.getContext('2d');
+  const colorSpace: PredefinedColorSpace = usaP3() ? 'display-p3' : 'srgb';
+  const ctx = lienzo.getContext('2d', { colorSpace });
   if (!ctx) return Promise.reject(new Error('sin canvas'));
-  ctx.putImageData(new ImageData(pintarPixeles(luz, hex, capas), luz.ancho, luz.alto), 0, 0);
+  const px = pintarPixeles(luz, hex, capas);
+  if (colorSpace === 'display-p3') conservarEnP3(px, pixelesPintados(luz, hex, capas));
+  ctx.putImageData(new ImageData(px, luz.ancho, luz.alto, { colorSpace }), 0, 0);
   // PNG sin pérdida: WebP/JPEG submuestrean el croma y el color de una zona se corre a la de al lado (halos)
   return new Promise((resolver, rechazar) =>
     lienzo.toBlob((blob) => (blob ? resolver(URL.createObjectURL(blob)) : rechazar(new Error('toBlob'))), 'image/png'),

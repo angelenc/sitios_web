@@ -21,7 +21,15 @@
         <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
 
         <span class="vista-color" aria-live="polite">
-          <span class="punto" [style.background]="colorActivo(p.slug)?.hex ?? muestraOriginal(p)" [class.original]="!colorActivo(p.slug)" aria-hidden="true"></span>
+          <span
+            class="punto"
+            [class.original]="!colorActivo(p.slug)"
+            [class.muestra]="colorActivo(p.slug)"
+            [style.background]="colorActivo(p.slug) ? null : muestraOriginal(p)"
+            [style.--muestra]="colorActivo(p.slug)?.hex"
+            [style.--muestra-p3]="colorActivo(p.slug) ? muestraP3(colorActivo(p.slug)!.hex) : null"
+            aria-hidden="true"
+          ></span>
           {{ colorActivo(p.slug)?.nombre ?? 'Color original' }}
         </span>
       </div>
@@ -85,7 +93,7 @@
                 [attr.aria-pressed]="colorActivo(p.slug)?.nombre === c.nombre"
                 (click)="elegirColor(p.slug, c)"
               >
-                <span class="punto" [style.background]="c.hex" aria-hidden="true"></span>
+                <span class="punto muestra" [style.--muestra]="c.hex" [style.--muestra-p3]="muestraP3(c.hex)" aria-hidden="true"></span>
                 {{ c.nombre }}
               </button>
             </li>
@@ -138,7 +146,15 @@
             @for (f of filas(); track f.nombre) {
               <li [class.con-piezas]="reparto.piezasDe(f.nombre) > 0">
                 <button type="button" class="reparto-color" [attr.aria-label]="'Ver la prenda en ' + f.etiqueta.toLowerCase()" (click)="verColor(p, f)">
-                  <span class="punto" [class.original]="!f.hex" [style.background]="f.hex ?? muestraOriginal(p)" aria-hidden="true"></span>
+                  <span
+                    class="punto"
+                    [class.original]="!f.hex"
+                    [class.muestra]="f.hex"
+                    [style.background]="f.hex ? null : muestraOriginal(p)"
+                    [style.--muestra]="f.hex"
+                    [style.--muestra-p3]="f.hex ? muestraP3(f.hex) : null"
+                    aria-hidden="true"
+                  ></span>
                   {{ f.etiqueta }}
                 </button>
                 <span class="contador" aria-live="polite">{{ contador(f.nombre) }}</span>
@@ -155,7 +171,7 @@
             <div class="medidor" aria-hidden="true">
               @for (f of filas(); track f.nombre) {
                 @if (reparto.piezasDe(f.nombre) > 0) {
-                  <i [style.flex]="reparto.piezasDe(f.nombre)" [style.background]="f.hex ?? '#9a9187'"></i>
+                  <i class="muestra" [style.flex]="reparto.piezasDe(f.nombre)" [style.--muestra]="f.hex ?? '#9a9187'" [style.--muestra-p3]="f.hex ? muestraP3(f.hex) : null"></i>
                 }
               }
               @if (reparto.faltan() > 0) {
@@ -199,7 +215,13 @@
             <p>Total estimado {{ c.total | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</p>
           }
           @if (c.correoEnviado) {
-            <p class="nota">Enviamos el correo a {{ c.enviadoA }} (correo de prueba).</p>
+            <p class="nota">
+              @if (c.enviadoA) {
+                Enviamos el correo a {{ c.enviadoA }} (correo de prueba).
+              } @else {
+                Enviamos tu solicitud a nuestro equipo.
+              }
+            </p>
           } @else {
             <p class="nota">La cotización quedó guardada, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
           }
@@ -251,7 +273,10 @@
         {{ cantidad() === 1 ? 'pieza' : 'piezas' }} (<strong>{{ detalleLineas(reparto.lineas()) }}</strong>), con tu nombre, correo y dirección.
       </p>
       <p class="nota">
-        Por ahora el correo se envía solo a la dirección de prueba ({{ destino }}). Revisa que tus datos estén bien.
+        @if (destino) {
+          Por ahora el correo se envía solo a la dirección de prueba ({{ destino }}).
+        }
+        Revisa que tus datos estén bien.
       </p>
       <div class="acciones">
         <button type="button" class="boton secundario" (click)="cerrarAviso()">Revisar</button>

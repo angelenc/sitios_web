@@ -1,6 +1,14 @@
 # Uni + · Catálogo de camisas — Progreso y notas para retomar
 
-Última actualización: 2026-12-17. Sin claves ni credenciales en este archivo.
+Última actualización: 2026-12-28. Sin claves ni credenciales en este archivo.
+
+## Tipografía, diseño de catálogos y animaciones (2026-12-28)
+- Letras: **Fraunces** (títulos) y **Source Sans 3** (todo lo demás); ya no hay monoespaciada. Tokens en `styles.scss`: escala `--t-xs … --t-xxl`, `--espaciado-rotulo`; solo pesos 400 y 600. No escribir tamaños ni pesos sueltos.
+- Catálogo: tarjetas en 3 columnas en escritorio (mínimo 308 px, para que las muestras de 44×44 px quepan en una fila).
+- Animaciones: interfaz ≤ 300 ms (cajones/bienvenida ≤ 500), `--ease-salida`, solo `transform`/`opacity` (más cambios de color cortos), `:hover` solo con ratón, `scale(0.97)` al pulsar. Las tarjetas entran solo al cargar (`.resultados.cargado`). Se quitaron: prenda flotando en tarjetas y ficha, destello al cambiar de color, persiana del hero. Se conservan a propósito: titular escrito, contadores, cinta, sol, y letras y camisa flotando de la bienvenida.
+- **Colores Display-P3** (`utils/p3.ts`): solo si `(color-gamut: p3)` y hay lienzo `display-p3`; en sRGB la salida es byte a byte la de antes. Lo pintado (zonas y botones a juego) se escribe con los mismos números como P3; lo demás se convierte de sRGB a P3. Las muestras de color usan la clase `muestra` con `--muestra` (hex) y `--muestra-p3`. La verificación de manchas lee lo pintado en `display-p3` y lo conservado en sRGB. Probar con `chromium --force-color-profile=display-p3-d65`.
+- El trazo de los iconos de «Cómo cotizar» sigue (se dibuja una vez al entrar en pantalla; sus reglas están en `styles.scss`).
+- La prueba e2e «los colores del catálogo cambian la prenda» falla en la corrida completa en paralelo (también con el código anterior) y pasa sola: el primer color tarda ~4 s con el servidor de desarrollo.
 
 ## Qué es el proyecto
 - `catalogo-camisas/`: frontend Angular (catálogo, ficha de producto con cotización, clientes). Servidor de desarrollo: `npx ng serve --port 4201` (en `.claude/launch.json` se llama `catalogo`).
@@ -22,9 +30,33 @@ En la web hay 25 prendas: 17 polos + 4 camisas Oxford + 4 de equipo alimenticio.
 - Siempre está habilitado (solo se desactiva mientras envía). Si faltan datos no abre la confirmación: avisa en el cuadro negro qué falta («Faltan datos para cotizar: talla, nombre, correo, dirección.») y lleva a la pantalla el primer campo con error, porque antes los errores quedaban fuera de la vista y parecía que el botón no hacía nada.
 - El «Cotizar» de la cabecera es un enlace a los modelos y se oculta en el celular por falta de espacio.
 
+## Seguridad (2026-12-28)
+Fase 1 de `docs/plan-seguridad.md`.
+- Correo de prueba apagado por defecto (`app.correo-prueba` y `app.correo-servicio` ya no traen dirección). Para probar en local hay que poner `app.correo-prueba=` y `app.correo-servicio=` en `backend/config/application-local.properties`; sin la primera, el código de acceso llega al cliente real.
+- El frontend toma `API` y `CORREO_PRUEBA` de `src/environments/` (producción: `/api` y sin correo de prueba).
+- Códigos de «mis cotizaciones»: 1 por minuto y 5 por hora por correo, aunque se agoten los intentos.
+- Límite por IP (`LimitePeticiones`): 10 pedidos/h, 5 códigos/h, 30 consultas/h y 10 fallos de clave/15 min; responde 429 con `Retry-After`. En memoria; detrás de un proxy, configurar `server.forward-headers-strategy` o todos comparten la IP del proxy.
+- CORS sale de `app.cors.origenes` (por defecto `http://localhost:*`).
+- Variables de producción: `CORREO_PRUEBA` vacía, `CORREO_SERVICIO` (a quién llegan las solicitudes), `CORS_ORIGENES` con el dominio real, `ADMIN_USUARIO`/`ADMIN_CLAVE` (clave larga aleatoria), `CIFRADO_CLAVE` (respaldarla fuera del servidor), `DB_PASSWORD` (y `DB_URL`, `DB_USER`), `SPRING_MAIL_*`. Servir solo con HTTPS.
+
+Fase 2 (2026-12-28).
+- **Cómo entra el equipo:** igual que antes (`/equipo`, usuario y clave), pero la clave solo viaja a `POST /api/equipo/sesion`, que devuelve un token de 8 h. El navegador guarda el token (`sessionStorage`, `uni-equipo`), nunca la clave. «Cerrar sesión» lo invalida (`POST /api/equipo/salir`). HTTP Basic ya no existe. Las sesiones viven en memoria: reiniciar el backend obliga a entrar de nuevo. Backend y frontend se publican juntos.
+- Bloqueo: 5 fallos de clave o token en 15 min por IP (antes 10) → 429. Las rutas públicas ignoran los tokens y no cuentan.
+- El código de «mis cotizaciones» se envía en segundo plano (`@Async`): la respuesta ya no delata si el correo es cliente.
+- El correo del pedido sale después de confirmar el guardado (sigue síncrono; `correoEnviado` igual que antes).
+- Textos de entrada con tamaño máximo; `POST` con `Content-Length` > 64 KB → 413 (sin `Content-Length` pasa: limitarlo también en el proxy).
+- La API responde con `Referrer-Policy: no-referrer` y `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
+- El build lleva CSP automática (`security.autoCsp` en `angular.json`), que se inserta como `<meta>`; `ng serve` no la pone. No usar `onload="…"` ni otros manejadores en línea en `index.html`: la CSP los bloquea (hoy Angular incrusta las fuentes y quita el que hay; comprobar la consola si cambia eso).
+- **Cabeceras que debe poner el hosting de la página** (no se pueden poner desde el proyecto):
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains` (solo si todos los subdominios usan HTTPS)
+  - `X-Content-Type-Options: nosniff`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Content-Security-Policy: frame-ancestors 'none'` (como cabecera: en `<meta>` no funciona)
+- Dependencias: `npm audit` sin vulnerabilidades. **Pendiente en el backend** (`pom.xml` sin tocar): subir Spring Boot 3.5.0 → 3.5.16 (corrige CVE-2026-40973, 40992 y 41001, entre otras). OpenPDF 1.3.43: sin CVE en OSV; el último 1.3.x es 1.3.45.
+
 ## Correo de prueba (2026-12-18)
-- Mientras exista `app.correo-prueba` (por defecto `jonathansilvafajardo@gmail.com` desde 2026-12-18, antes `maryjojosil@gmail.com`; en `application.properties`; se cambia con la variable `CORREO_PRUEBA`), **toda cotización y pedido se envía solo a esa dirección**: no al cliente ni al servicio. El correo empieza con «[CORREO DE PRUEBA] Era para: nombre <correo>». Para producción: `CORREO_PRUEBA=` (vacío) y vuelve a llegar al cliente con copia a `app.correo-servicio`.
-- La página muestra a dónde llega (`CORREO_PRUEBA` en `utils/api.ts`, debe coincidir con el del servidor); reemplazó a `CORREO_SERVICIO`, que solo se usaba para ese texto.
+- Mientras exista `app.correo-prueba` (sin valor por defecto desde 2026-12-28; variable `CORREO_PRUEBA` o `application-local.properties`), **toda cotización y pedido se envía solo a esa dirección**: no al cliente ni al servicio. El correo empieza con «[CORREO DE PRUEBA] Era para: nombre <correo>». Para producción: `CORREO_PRUEBA` vacía y la solicitud llega a `app.correo-servicio`.
+- La página de desarrollo muestra a dónde llega (`correoPrueba` en `src/environments/environment.ts`, debe coincidir con el del servidor); reemplazó a `CORREO_SERVICIO`, que solo se usaba para ese texto.
 - Verificado con un servidor SMTP falso: con el correo de prueba el único destinatario es esa dirección; sin él, cliente + copia al servicio.
 - La API devuelve `correoEnviado` (falso si se guardó pero el correo no salió) y la página lo dice: aviso rojo «Cotización guardada, pero el correo no se pudo enviar» en lugar de afirmar que se envió. Los errores de red o del servidor también salen en un aviso (cuadro negro, texto rojo) y bajo el formulario.
 - **Pendiente para que el correo salga de verdad**: en `backend/config/application-local.properties` el SMTP trae `spring.mail.password=PEGA_AQUI_LA_CLAVE_DE_APLICACION`. Hay que pegar la clave de aplicación de Gmail de la cuenta que envía (`spring.mail.username`). Sin ella el pedido se guarda y el log avisa que no se pudo enviar.
@@ -47,7 +79,17 @@ En la web hay 25 prendas: 17 polos + 4 camisas Oxford + 4 de equipo alimenticio.
 - Mismo método que las demás: `scripts/recortar_gorras.py` (rembg; las 3 gorras salen de la misma página con una caja cada una, escaladas por el ancho), `scripts/generar_mascaras_gorras.py` (cuerpo = toda la tela; bordado = logos, se conserva; halo = zona 7) y `scripts/auditar-gorras.mjs`. Imágenes en `public/gorras/`, `gorras-recorte/` (png + webp sin pérdida) y `gorras-mascaras/`.
 - Auditoría de manchas: 322 comprobaciones, 0 fallas; 34 de la auditoría completa, 0 fallas. `data.sql` (bloque `seed_gor`) y Neon ya tienen las 3 (28 productos en total).
 - Decisiones a confirmar: el catálogo no trae tela ni precio de las gorras (material «Tela por confirmar», sin precio) y la página repite las dos tablas de tallas de las demás prendas, así que quedaron con las 18 tallas; lo normal en una gorra sería talla única.
-- Bordados (2026-12-18): en Albein se conservan completas las letras U, B y S con su relleno gris y filo claro; en Gerou se conservan todas las letras e imágenes del bordado (TAQUERÍA, EL RINCONCITO, DESDE 1996 y el emblema, con el rojo oscuro de «EL») con un contorno de 2 px, y el negro entre letras toma el color de la gorra. En Albein lo blanco dentro de las letras (filo claro y huecos de la B y la S; umbral `BLANCO` = 0,70) es tela y toma el color elegido; solo los grises de la U se conservan. Moun no lleva bordado. Se regeneran con `scripts/generar_mascaras_gorras.py`.
+- **Gerou**: se conservan todas las letras e imágenes del bordado (TAQUERÍA, EL RINCONCITO, DESDE 1996 y el emblema, con el rojo oscuro de «EL») con un contorno de 2 px; el negro entre letras toma el color de la gorra.
+- **Albein (estado actual, 2026-12-18)** — las letras NO se dibujan: son el hilo real de la foto. Zonas (`generar_mascaras_gorras.py`, `hilo_albein()`):
+  - `logos` (5): el hilo, conservado tal cual. U = negro (luz < 0,13). B y S = azul marino (luz < 0,40 y azul − rojo ≥ 0,035; la S, de canto y con luz rasante, hasta luz 0,60 con azul − rojo ≥ 0,05). Los filos y la sombra del relieve son gris neutro (azul ≈ rojo) y no entran. Se quitan las motas sueltas (< 40 px), el nudo marino del ojo inferior de la B (`MOTA_B`) y la punta de la S junto al borde de la copa.
+  - `mangas` (3): `PUENTE_B`, un trazo de ~10 px en la cintura de la B, donde en la foto la panza de arriba queda tapada por el filo de la de abajo y la letra se veía cortada; color liso `#333845` (marino medio de la B).
+  - `interior` (6): contorno de ancho fijo (`RADIO_CONTORNO` = 9 px) alrededor del hilo, igual para las tres letras; tono claro del color de la gorra (`tonoClaro`: mitad color, mitad blanco), liso.
+  - `detalles` (4): tela lisa de 16 px más allá del contorno (`RADIO_TELA_LISA`) y todo lo que parecía hilo y se descartó: tapa los filos grises y la sombra del relieve de la foto. Es una zona aparte para que esos grises no oscurezcan la luz del cuerpo.
+  - Capas lisas: campo `plana` de `CapaPrenda` (`CAPAS_ALBEIN` en `productos.data.ts`). En `colorear.ts` se pintan con el color × `volumenTela` (la luz de la tela del cuerpo alrededor, sin filos ni sombras) y la tela vecina pasa de a poco a lisa (`cercaDetalles`, `RADIO_TRANSICION` = 6), así no queda halo. `verificar-colores.ts` compara una capa plana con HEX × esa luz.
+  - La S se ve de canto en la foto y la mayor parte queda detrás del borde de la copa: se ve su espina marina con su contorno.
+  - Auditoría de gorras: 430 comprobaciones de píxeles y 46 de la completa; 0 fallas en la completa y 6 «sin rellenar» en Negro (113 px de sombra oscura que sigue oscura sobre negro). Revisada a ojo con zoom en los 7 colores.
+- Retoque de Olimpia: `scripts/retocar_mascara_olimpia.py` (motas de «detalles» del cuello). `generar_mascaras.py` falla hoy en `zonificar` (`vivo` sin definir): no correrlo entero.
+- Moun no lleva bordado. Las máscaras de gorras se regeneran con `python scripts/generar_mascaras_gorras.py <carpeta con recorte/> <salida>` y se copia `mascaras/<clave>.png` a `public/gorras-mascaras/`.
 - Pruebas e2e: 28 prendas en total y 3 pruebas nuevas de Gorras (sin ejecutar todavía).
 
 ## Panel Clientes para el público (2026-12-18)
