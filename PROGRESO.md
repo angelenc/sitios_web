@@ -1,6 +1,15 @@
 # Uni + · Catálogo de camisas — Progreso y notas para retomar
 
-Última actualización: 2026-12-28. Sin claves ni credenciales en este archivo.
+Última actualización: 2026-12-29. Sin claves ni credenciales en este archivo.
+
+## Un solo backend, Spring Boot 3.5.16 y pruebas (2026-12-29)
+- Había dos copias del backend y el `.jar` salía de la vieja, sin la seguridad. Ahora solo vale `catalogo-camisas/backend/`; la vieja quedó como `backend-viejo/` fuera del repositorio (respaldo: tiene la configuración local anterior; se puede borrar).
+- Maven ya no hace falta instalarlo: `mvnw.cmd` lo descarga. Compilar y probar, desde `backend/`: `.\mvnw.cmd clean verify`.
+- Spring Boot 3.5.0 → 3.5.16 y OpenPDF 1.3.43 → 1.3.45.
+- `SeguridadTest` (11 pruebas por HTTP con un PostgreSQL temporal; no toca Neon): sesión del equipo, bloqueo por clave, límites, códigos de un solo uso, datos cifrados, correo con PDF, CORS, tamaños y cabeceras.
+- E2E que necesitan backend: arrancarlo con una base vacía, `ADMIN_USUARIO=equipo`, `ADMIN_CLAVE=clave-de-prueba` y un SMTP de prueba. Los límites por IP también cuentan ahí: reiniciar el backend si aparece un 429.
+- Comprobado contra Neon solo leyendo (`ddl-auto=validate`): arranca y las tablas coinciden. **Lento:** `GET /api/productos` tarda ~7 s con Neon porque hace varias consultas por prenda.
+- `app.imagenes-dir` es ahora `../public`: arrancar el backend desde `backend/`.
 
 ## Tipografía, diseño de catálogos y animaciones (2026-12-28)
 - Letras: **Fraunces** (títulos) y **Source Sans 3** (todo lo demás); ya no hay monoespaciada. Tokens en `styles.scss`: escala `--t-xs … --t-xxl`, `--espaciado-rotulo`; solo pesos 400 y 600. No escribir tamaños ni pesos sueltos.
@@ -12,7 +21,7 @@
 
 ## Qué es el proyecto
 - `catalogo-camisas/`: frontend Angular (catálogo, ficha de producto con cotización, clientes). Servidor de desarrollo: `npx ng serve --port 4201` (en `.claude/launch.json` se llama `catalogo`).
-- `backend/`: Spring Boot + PostgreSQL (Neon). API en `/api` (puerto 8080).
+- `catalogo-camisas/backend/` (dentro del repositorio; el único que se usa): Spring Boot + PostgreSQL (Neon). API en `/api` (puerto 8080).
 - Fuente de las prendas: `catalogo-camisas/docs/catalogo-2024.pdf` (77 páginas, todas imágenes de 1080×1080, sin texto).
 
 ## Contenido del catálogo PDF (76 prendas + portada)
@@ -52,7 +61,7 @@ Fase 2 (2026-12-28).
   - `X-Content-Type-Options: nosniff`
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `Content-Security-Policy: frame-ancestors 'none'` (como cabecera: en `<meta>` no funciona)
-- Dependencias: `npm audit` sin vulnerabilidades. **Pendiente en el backend** (`pom.xml` sin tocar): subir Spring Boot 3.5.0 → 3.5.16 (corrige CVE-2026-40973, 40992 y 41001, entre otras). OpenPDF 1.3.43: sin CVE en OSV; el último 1.3.x es 1.3.45.
+- Dependencias: `npm audit` sin vulnerabilidades (2026-12-28); Spring Boot 3.5.16 y OpenPDF 1.3.45 (2026-12-29).
 
 ## Correo de prueba (2026-12-18)
 - Mientras exista `app.correo-prueba` (sin valor por defecto desde 2026-12-28; variable `CORREO_PRUEBA` o `application-local.properties`), **toda cotización y pedido se envía solo a esa dirección**: no al cliente ni al servicio. El correo empieza con «[CORREO DE PRUEBA] Era para: nombre <correo>». Para producción: `CORREO_PRUEBA` vacía y la solicitud llega a `app.correo-servicio`.
@@ -214,8 +223,8 @@ Resultado actual: manchas 358 comprobaciones, 0 fallas; transiciones de color 30
 cd backend
 java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local --spring.config.additional-location=file:./config/ --spring.sql.init.mode=never --spring.jpa.hibernate.ddl-auto=none --server.port=8080
 ```
-  Los dos últimos `--spring...` evitan que el `data.sql` viejo del jar toque la base. Probado: conecta y la API devuelve los 21 productos.
-- El `.jar` está desactualizado (trae el `data.sql` viejo). Maven no está instalado aquí; hay que instalarlo o compilar desde tu IDE.
+  Los dos `--spring...` de `sql.init` y `ddl-auto` evitan que el arranque toque la base.
+- El `.jar` se genera con `.\mvnw.cmd clean verify` y ya trae el `data.sql` con las 28 prendas.
 
 ## Pendiente / decisiones abiertas
 - **Service:** ¿recolorear también el chaleco gris cuadriculado? Hoy solo cambia la falda (está en `zonas_oscura` de `generar_mascaras_alimenticio.py`).

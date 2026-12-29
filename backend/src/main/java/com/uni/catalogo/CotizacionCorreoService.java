@@ -32,7 +32,7 @@ public class CotizacionCorreoService {
                                    @Value("${app.correo-prueba:}") String correoPrueba,
                                    @Value("${app.admin-nombre:Equipo de servicio}") String nombreAdmin,
                                    // Las fotos viven en el frontend (public/); en producción apuntar a donde se publiquen.
-                                   @Value("${app.imagenes-dir:../catalogo-camisas/public}") String carpetaImagenes) {
+                                   @Value("${app.imagenes-dir:../public}") String carpetaImagenes) {
         this.correo = correo;
         this.imagenes = imagenes;
         this.correoServicio = correoServicio;

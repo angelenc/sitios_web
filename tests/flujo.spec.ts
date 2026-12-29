@@ -13,6 +13,15 @@ async function llenarCotizacion(page: Page, nombre: string) {
   await page.getByLabel('Dirección de envío').fill('Calle Falsa 123, Col. Centro');
 }
 
+/** Entra al panel del equipo. Las credenciales deben ser las del backend de pruebas (ADMIN_USUARIO y ADMIN_CLAVE). */
+async function entrarAlEquipo(page: Page) {
+  await page.goto('/equipo');
+  await page.getByLabel('Usuario').fill(process.env.ADMIN_USUARIO ?? 'equipo');
+  await page.getByLabel('Clave').fill(process.env.ADMIN_CLAVE ?? 'clave-de-prueba');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+}
+
 // La bienvenida tapa la portada: las pruebas parten ya dentro del catálogo
 test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('uni-bienvenida', '1')));
 
@@ -141,10 +150,10 @@ test.describe('Detalle y cotización', () => {
     await expect(page.getByText(/COT-\d{4}/)).toBeVisible();
     await expect(page.getByText(/Enviamos el correo a jonathansilvafajardo@gmail\.com \(correo de prueba\)/)).toBeVisible();
 
-    await principal(page).getByRole('link', { name: 'Clientes' }).click();
+    await entrarAlEquipo(page);
     const cliente = page.locator('article.cliente').filter({ hasText: 'Cliente Flujo Completo' });
     await expect(cliente).toBeVisible();
-    await expect(cliente).toContainText('1 cotización');
+    await expect(cliente).toContainText(/[1-9]\d* cotizaci/);
   });
 
   test('producto inexistente muestra mensaje de regreso', async ({ page }) => {
@@ -157,31 +166,38 @@ test.describe('Detalle y cotización', () => {
 
 test.describe('Panel del equipo (/equipo)', () => {
   test('lista los clientes de prueba', async ({ page }) => {
-    await page.goto('/equipo');
-    await expect(page.getByText('2 clientes')).toBeVisible();
+    await entrarAlEquipo(page);
     await expect(page.getByRole('heading', { name: 'Ana Torres' })).toBeVisible();
   });
 
   test('el registro manual valida y luego guarda', async ({ page }) => {
-    await page.goto('/equipo');
+    await entrarAlEquipo(page);
     await page.getByRole('button', { name: 'Guardar cliente' }).click();
     await expect(page.getByText('Escribe tu nombre (mínimo 3 letras).')).toBeVisible();
 
     await page.getByLabel('Nombre completo').fill('Marta Ruiz');
-    await page.getByLabel('Correo').fill('marta@correo.example');
+    await page.getByLabel('Correo').fill(`marta${Date.now()}@correo.example`);
     await page.locator('textarea').fill('Av. Juárez 500, Monterrey');
     await page.getByRole('button', { name: 'Guardar cliente' }).click();
 
     await expect(page.getByRole('status')).toContainText('Cliente guardado: Marta Ruiz.');
-    await expect(page.getByText('3 clientes')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Marta Ruiz' }).first()).toBeVisible();
     await expect(page.getByLabel('Nombre completo')).toHaveValue('');
   });
 
   test('el buscador filtra por nombre', async ({ page }) => {
-    await page.goto('/equipo');
+    await entrarAlEquipo(page);
     await page.getByRole('searchbox').fill('luis');
     await expect(page.getByText('1 cliente', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Luis Medina' })).toBeVisible();
+  });
+
+  test('cerrar sesión oculta los clientes y borra el acceso guardado', async ({ page }) => {
+    await entrarAlEquipo(page);
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page.getByRole('heading', { name: 'Acceso del equipo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ana Torres' })).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('uni-equipo'))).toBeNull();
   });
 
   test('el panel público Clientes no muestra datos sin el código del correo', async ({ page }) => {

@@ -29,7 +29,7 @@ Base: lectura del código (frontend Angular `src/`, backend Spring Boot `backend
 | 2.3 | Cabeceras de seguridad del sitio: sin CSP | `src/index.html` | En el hosting: `Content-Security-Policy` (self + fonts.googleapis/gstatic + la API), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`. O alojar las fuentes localmente y prescindir de Google Fonts. **Parcial: CSP automática en el build y cabeceras de la API; faltan las del hosting (ver PROGRESO.md).** |
 | 2.4 ✅ | Campos sin tamaño máximo | `ApiController.java:28,32-33` (`color`, `producto`, `talla`) | `@Size(max = 50)` o similar; límite de tamaño del cuerpo de la petición en el servidor. **Hecho.** |
 | 2.5 ✅ | Envío de pedido y correo en la misma transacción: un correo lento retiene la conexión | `ApiController.java:104,137` | Enviar el correo después de confirmar la transacción (`@TransactionalEventListener` o `@Async`). **Hecho.** |
-| 2.6 | Dependencias | `backend/pom.xml` (Spring Boot 3.5.0, OpenPDF 1.3.43), `package.json` (Angular 22) | `npm audit` y OWASP Dependency-Check / `mvn versions:display-dependency-updates`; subir a los parches más recientes; Dependabot o Renovate si el proyecto pasa a git. **Parcial: `npm audit` limpio; falta subir Spring Boot a 3.5.16 (no hay Maven).** |
+| 2.6 ✅ | Dependencias | `backend/pom.xml` (Spring Boot 3.5.0, OpenPDF 1.3.43), `package.json` (Angular 22) | `npm audit` y OWASP Dependency-Check / `mvn versions:display-dependency-updates`; subir a los parches más recientes; Dependabot o Renovate si el proyecto pasa a git. **Hecho: `npm audit` limpio, Spring Boot 3.5.16 y OpenPDF 1.3.45.** |
 
 ## Fase 3 — operación continua
 
@@ -41,5 +41,6 @@ Base: lectura del código (frontend Angular `src/`, backend Spring Boot `backend
 - **Datos personales:** aviso de privacidad (qué se guarda, para qué, cómo pedir el borrado) y un endpoint del equipo para borrar un cliente.
 
 ## Pruebas para confirmar
+Automatizadas en `backend/src/test/java/com/uni/catalogo/SeguridadTest.java`, salvo la comparación de tiempos de `/codigo`.
 - Fase 1: pedir código → fallar 5 veces → pedir otro de inmediato debe ser rechazado; 11.º pedido en una hora desde la misma IP → 429; con el dominio real, una petición desde otro origen debe fallar por CORS.
 - Fase 2: 6 claves erróneas en el panel → bloqueo temporal; tiempos de `/codigo` iguales con correo existente y no existente.
