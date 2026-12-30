@@ -8,7 +8,7 @@ Lee <carpeta>/recorte/<clave>.png (800x1000 RGBA) y escribe <salida>/mascaras/<c
   elegido) · 5 logos (bordados, se conservan con el hilo real de la foto).
   Albein además: 6 interior (contorno de las letras, tono claro liso del color de la gorra) · 4 detalles (tela lisa junto al
   bordado, donde la foto tiene los filos grises y la sombra del relieve; zona aparte para que esos grises no oscurezcan la
-  luz del cuerpo). Ver CAPAS_ALBEIN en productos.data.ts.
+  luz del cuerpo). En desuso: ver bordado_albein.py.
 Moun no lleva bordado. Albein: bordado «UBS» (U negra, B y S azul marino, con filos grises) sobre tela blanca. Gerou:
 bordado rojo y amarillo sobre tela negra. Lo que no es claramente bordado se queda como tela, para que no queden manchas.
 """
@@ -22,7 +22,8 @@ from scipy import ndimage as ndi
 IN, OUT = sys.argv[1], sys.argv[2]
 MANGAS, CUERPO, DETALLES, LOGOS, INTERIOR, HALO = 3, 2, 4, 5, 6, 7
 PASO = 32
-NAMES = ['moun', 'albein', 'gerou']
+# Albein se hace con bordado_albein.py: el mapa de aquí rompía la B y la S
+NAMES = ['moun', 'gerou']
 # Caja (x0, y0, x1, y1) del bordado «UBS» de Albein: fuera de ella lo oscuro es sombra de la tela blanca
 CAJA_UBS = (255, 300, 580, 500)
 # Ancho (px del recorte) del contorno de las letras de Albein: igual para U, B y S
