@@ -4,10 +4,11 @@
   <span>Carrito</span>
 </nav>
 
-<h1 class="titulo">Tu carrito</h1>
+<h1 class="titulo" [class.centrado]="carrito.items().length === 0">Tu carrito</h1>
 
 @if (confirmados().length) {
-  <div class="confirmacion" role="status">
+  <div #confirmacion class="confirmacion" role="status">
+    <app-palomita />
     <p class="kicker">Pedido levantado</p>
     <h2>Listo. Levantamos {{ confirmados().length === 1 ? 'tu pedido' : 'tus ' + confirmados().length + ' pedidos' }}.</h2>
     <ul>
@@ -32,7 +33,9 @@
 @if (carrito.items().length === 0) {
   <div class="vacio">
     @if (confirmados().length === 0) {
-      <p>Tu carrito está vacío.</p>
+      <app-carrito-vacio />
+      <p class="mensaje">Tu carrito está vacío.</p>
+      <p>Elige una prenda y aquí la verás lista para cotizar.</p>
     }
     <a class="boton principal" routerLink="/" fragment="modelos">Ver los modelos</a>
   </div>
@@ -40,8 +43,9 @@
   <div class="disposicion">
     <ul class="lista" aria-label="Prendas en el carrito">
       @for (i of carrito.items(); track i.id) {
-        <li>
-          <img [src]="i.imagen" [alt]="i.nombre" width="72" height="90" />
+        <li animate.leave="saliendo">
+          <!-- La última agregada comparte nombre con la prenda de la ficha: vuela de allí a su renglón -->
+          <img [src]="i.imagen" [alt]="i.nombre" width="72" height="90" [style.view-transition-name]="$last ? 'prenda-' + i.slug : null" />
           <div class="datos">
             <h2>{{ i.nombre }}</h2>
             <p class="talla-item">

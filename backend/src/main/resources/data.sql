@@ -18,18 +18,18 @@ ALTER TABLE cliente ALTER COLUMN correo TYPE varchar(1000);
 ALTER TABLE cliente ALTER COLUMN direccion TYPE varchar(2000);
 
 -- sin = color que no se ofrece como variante.
-CREATE TEMP TABLE IF NOT EXISTS seed_polo (clave varchar(50), tela varchar(50), genero varchar(10), sin varchar(50));
+CREATE TEMP TABLE IF NOT EXISTS seed_polo (clave varchar(50), tela varchar(50), sin varchar(50));
 DELETE FROM seed_polo;
 INSERT INTO seed_polo VALUES
-  ('Trimen', 'Dry fit', 'Hombre', 'Rojo'), ('Versa', 'Dry fit', 'Hombre', 'Azul'),
-  ('Clintec', 'Pique', 'Hombre', 'Azul'), ('Subem', 'Pique', 'Hombre', 'Negro'),
-  ('Activ', 'Pique', 'Mujer', 'Negro'), ('Just', 'Pique', 'Hombre', ''),
-  ('Mariner', 'Pique', 'Mujer', 'Negro'), ('Uros', 'Pique', 'Mujer', 'Negro'),
-  ('Olimpia', 'Pique', 'Hombre', 'Negro'), ('Comand', 'Pique', 'Hombre', 'Negro'),
-  ('Dualp', 'Pique', 'Hombre', ''), ('Rectum', 'Pique', 'Hombre', 'Negro'),
-  ('Jobs', 'Pique', 'Hombre', ''), ('Storm', 'Pique', 'Hombre', ''),
-  ('Ardey', 'Pique', 'Hombre', 'Rojo'), ('Payis', 'Pique', 'Hombre', 'Negro'),
-  ('Stuk', 'Pique', 'Hombre', 'Negro');
+  ('Trimen', 'Dry fit', 'Rojo'), ('Versa', 'Dry fit', 'Azul'),
+  ('Clintec', 'Pique', 'Azul'), ('Subem', 'Pique', 'Negro'),
+  ('Activ', 'Pique', 'Negro'), ('Just', 'Pique', ''),
+  ('Mariner', 'Pique', 'Negro'), ('Uros', 'Pique', 'Negro'),
+  ('Olimpia', 'Pique', 'Negro'), ('Comand', 'Pique', 'Negro'),
+  ('Dualp', 'Pique', ''), ('Rectum', 'Pique', 'Negro'),
+  ('Jobs', 'Pique', ''), ('Storm', 'Pique', ''),
+  ('Ardey', 'Pique', 'Rojo'), ('Payis', 'Pique', 'Negro'),
+  ('Stuk', 'Pique', 'Negro');
 
 INSERT INTO modelo (nombre) SELECT clave FROM seed_polo ON CONFLICT DO NOTHING;
 
@@ -44,11 +44,11 @@ JOIN producto p ON p.slug = 'polo-' || lower(s.clave)
 JOIN color c ON c.nombre IN ('Azul', 'Naranja', 'Amarillo', 'Verde', 'Rojo', 'Negro', 'Original') AND c.nombre <> s.sin
 ON CONFLICT DO NOTHING;
 
--- Hombre: tallas numéricas (28 a 48). Mujer: tallas por letra (XCH a XXXG).
+-- Todas las prendas del catálogo traen las dos listas: hombre (28 a 48) y mujer (XCH a XXXG).
 INSERT INTO producto_talla (producto_id, talla_id)
 SELECT p.id, t.id FROM seed_polo s
 JOIN producto p ON p.slug = 'polo-' || lower(s.clave)
-JOIN talla t ON (s.genero = 'Hombre' AND t.nombre ~ '^[0-9]+$') OR (s.genero = 'Mujer' AND t.nombre !~ '^[0-9]+$')
+JOIN talla t ON TRUE
 ON CONFLICT DO NOTHING;
 
 -- Imágenes reales del frontend (public/). La foto del catálogo es la imagen por defecto de cada polo;

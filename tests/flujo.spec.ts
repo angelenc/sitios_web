@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { SEPARACION, corriente } from '../src/app/components/bienvenida/fondo-hilos/corriente';
 
 const tarjeta = (page: Page, nombre: string): Locator =>
   page.locator('article.tarjeta').filter({ hasText: nombre });
@@ -28,7 +29,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('u
 test.describe('Catálogo', () => {
   test('muestra las 28 prendas (17 polos, 4 camisas Oxford, 4 de equipo alimenticio y 3 gorras) con el color inicial', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('sienten');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Vestir bien a tu equipo');
     await expect(page.locator('article.tarjeta')).toHaveCount(28);
     const foto = tarjeta(page, 'Playera Polo Trimen').getByRole('img', { name: 'Playera Polo Trimen' });
     await expect(foto).toBeVisible();
@@ -50,7 +51,8 @@ test.describe('Catálogo', () => {
       await opcion.click();
       await expect(opcion).toHaveAttribute('aria-pressed', 'true');
       await expect(card.locator('.colores button[aria-pressed="true"]')).toHaveCount(1);
-      await expect(foto).toHaveAttribute('src', /^blob:/);
+      // El primer color mide la prenda: ~1,6 s, y varios más con todas las pruebas corriendo a la vez
+      await expect(foto).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
       // La variante nueva entra con un fundido: se espera a que reemplace a la anterior
       await expect.poll(() => foto.getAttribute('src')).not.toBe(previa);
       previa = await foto.getAttribute('src');
@@ -88,9 +90,39 @@ test.describe('Catálogo', () => {
 
   test('filtro por categoría marca el chip activo', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Hombre', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Hombre', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('article.tarjeta')).toHaveCount(14);
+    await page.getByRole('button', { name: 'Polos', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Polos', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+  });
+
+  test('las 28 prendas muestran las tallas de hombre y de mujer del catálogo impreso', async ({ page }) => {
+    await page.goto('/');
+    const guias = page.locator('article.tarjeta app-guia-tallas');
+    await expect(guias).toHaveCount(28);
+    for (const texto of await guias.allTextContents()) {
+      expect(texto.replace(/\s+/g, ' ')).toMatch(/hombre ?desde la 28 hasta la 48.*mujer ?desde XCH hasta XXXG/);
+    }
+  });
+
+  test('la Polo Storm se puede cotizar en talla de mujer', async ({ page }) => {
+    let enviado: { talla?: string } = {};
+    await page.route('**/api/pedidos', async (route) => {
+      enviado = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 1, tipo: 'cotizacion', producto: 'Playera Polo Storm', talla: 'XXG', cantidad: 1, total: null, fecha: new Date().toISOString(), lineas: [{ color: 'Original', cantidad: 1 }], correoEnviado: true }),
+      });
+    });
+    await page.goto('/producto/polo-storm');
+    await page.getByRole('radiogroup', { name: 'Talla de mujer' }).getByText('XXG', { exact: true }).click();
+    await page.getByLabel('Nombre completo').fill('Cliente Tallas');
+    await page.getByLabel('Correo').fill('tallas@correo.example');
+    await page.getByLabel('Dirección').fill('Calle Uno 123, Centro');
+    await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Acepto y cotizar' }).click();
+    await expect(page.getByRole('status')).toContainText('talla XXG');
+    expect(enviado.talla).toBe('XXG');
   });
 
   test('la tarjeta lleva al detalle y muestra los colores disponibles', async ({ page }) => {
@@ -109,6 +141,97 @@ test.describe('Catálogo', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Clientes' })).toBeVisible();
     await principal(page).getByRole('link', { name: 'Catálogo' }).click();
     await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('Vitrina de las tarjetas', () => {
+  test('la prenda queda centrada en el arco', async ({ page }) => {
+    await page.goto('/');
+    const card = tarjeta(page, 'Playera Polo Ardey');
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('img.atras')).toHaveAttribute('src', /ardey/);
+    const centro = (selector: string) => card.locator(selector).evaluate((el) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2);
+    await expect.poll(async () => Math.abs((await centro('img.atras')) - (await centro('.nicho')))).toBeLessThanOrEqual(1);
+  });
+
+  test('el fondo sin color propio es celeste y el color elegido manda', async ({ page }) => {
+    await page.goto('/');
+    const tono = (nombre: string) => tarjeta(page, nombre).locator('a.vista');
+    // blanco, negro y gris de fábrica
+    for (const nombre of ['Camisa Taurus', 'Filipina Chef Baki', 'Playera Polo Jobs']) {
+      await expect(tono(nombre)).toHaveAttribute('style', /--tono: #7fd3f0/);
+    }
+    await expect(tono('Playera Polo Ardey')).toHaveAttribute('style', /--tono: #cc091b/);
+    const rojo = tarjeta(page, 'Playera Polo Versa').getByRole('button', { name: 'Rojo', exact: true });
+    await rojo.click();
+    const hex = await rojo.locator('.punto').evaluate((el) => el.style.getPropertyValue('--muestra'));
+    await expect(tono('Playera Polo Versa')).toHaveAttribute('style', new RegExp(`--tono: ${hex}`));
+    // el negro elegido no tiñe: también celeste
+    await tarjeta(page, 'Playera Polo Versa').getByRole('button', { name: 'Negro', exact: true }).click();
+    await expect(tono('Playera Polo Versa')).toHaveAttribute('style', /--tono: #7fd3f0/);
+  });
+
+  test('cambiar de color no reinicia la levitación y la prenda queda pintada', async ({ page }) => {
+    await page.goto('/');
+    const card = tarjeta(page, 'Playera Polo Versa');
+    await card.scrollIntoViewIfNeeded();
+    const flota = card.locator('.shirt-float');
+    await expect.poll(() => flota.evaluate((el) => el.getAnimations()[0]?.playState)).toBe('running');
+    const elemento = await flota.elementHandle();
+    const antes = await flota.evaluate((el) => Number(el.getAnimations()[0].currentTime));
+    await card.getByRole('button', { name: 'Rojo', exact: true }).click();
+    await expect(card.locator('img.atras')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+    expect(await flota.evaluate((el, previo) => el === previo, elemento)).toBe(true);
+    expect(Number(await flota.evaluate((el) => el.getAnimations()[0].currentTime))).toBeGreaterThan(antes);
+  });
+
+  test('la luz sigue al cursor sin pasar de 35 px y vuelve al centro', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'el seguimiento es solo con ratón');
+    await page.goto('/');
+    const vista = tarjeta(page, 'Playera Polo Ardey').locator('a.vista');
+    await vista.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const desvio = () =>
+      vista.locator('.luz-foco').evaluate((el) => {
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.max(Math.abs(m.m41), Math.abs(m.m42));
+      });
+    // lejos de la esquina redondeada, que queda fuera del enlace; hover espera a que la tarjeta deje de moverse
+    await vista.hover({ position: { x: 30, y: 30 } });
+    await expect.poll(desvio).toBeGreaterThan(20);
+    expect(await desvio()).toBeLessThanOrEqual(35);
+    await page.mouse.move(0, 0);
+    await expect.poll(desvio).toBe(0);
+  });
+
+  test('con «reducir movimiento» la prenda y su sombra no se animan', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const card = tarjeta(page, 'Playera Polo Ardey');
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('a.vista')).toHaveClass(/viva/);
+    for (const parte of ['.shirt-float', '.shirt-shadow']) {
+      expect(await card.locator(parte).evaluate((el) => el.getAnimations().length)).toBe(0);
+    }
+  });
+});
+
+test.describe('Preguntas y garantías', () => {
+  test('una pregunta se abre con clic y con teclado y muestra su respuesta', async ({ page }) => {
+    await page.goto('/');
+    const pregunta = page.locator('#preguntas summary').filter({ hasText: '¿El bordado tiene costo extra?' });
+    const respuesta = page.getByText('No. Cada playera incluye un bordado.');
+    await expect(respuesta).toBeHidden();
+    await pregunta.click();
+    await expect(respuesta).toBeVisible();
+    await pregunta.press('Enter');
+    await expect(respuesta).toBeHidden();
+    await pregunta.press('Space');
+    await expect(respuesta).toBeVisible();
+  });
+
+  test('cada garantía del hero lleva su palomita', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.garantias app-palomita')).toHaveCount(3);
   });
 });
 
@@ -423,7 +546,10 @@ test.describe('Validación de nombre, correo y dirección', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Acepto y cotizar' }).click();
     await expect(page.getByRole('status')).toContainText('COT-0003');
     await expect(page.getByRole('status')).toContainText('jonathansilvafajardo@gmail.com');
-    await expect(page.getByText('Cotización enviada', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Tu cotización ha sido exitosa' })).toContainText('COT-0003');
+    await page.getByRole('button', { name: 'Entendido' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('status')).toBeInViewport();
     expect(enviado.cliente).toEqual({ nombre: 'Ana María', correo: 'ana@correo.example', direccion: 'Calle Falsa 123, Col. Centro' });
   });
 
@@ -436,6 +562,51 @@ test.describe('Validación de nombre, correo y dirección', () => {
     await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
     await expect(page.getByText('Escribe un correo válido.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
+  });
+});
+
+test('en la ficha cada lado se desliza por separado según dónde esté el cursor', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'en el celular es una sola columna');
+  await page.goto('/producto/polo-trimen');
+  const lados = () => page.evaluate(() => ['.galeria', '.info'].map((l) => Math.round(document.querySelector(l)!.scrollTop)));
+  await page.locator('.info').hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(lados).toEqual([0, 300]);
+  await page.locator('.galeria').hover();
+  await page.mouse.wheel(0, 60);
+  await expect.poll(lados).toEqual([60, 300]);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test.describe('Clientes y carrito vacío', () => {
+  test('antes del código se explica dónde saldrá la lista y después aparece la del cliente', async ({ page }) => {
+    await page.route('**/api/mis-cotizaciones/codigo', (r) => r.fulfill({ status: 204 }));
+    await page.route('**/api/mis-cotizaciones', (r) =>
+      r.fulfill({
+        json: { nombre: 'Laura', cotizaciones: [{ id: 9, tipo: 'cotizacion', producto: 'Playera Polo Trimen', talla: '40', piezas: 5, total: null, fecha: '2026-12-29T20:36:00Z', lineas: [{ color: 'Azul', cantidad: 5 }] }] },
+      }),
+    );
+    await page.goto('/clientes');
+    const aviso = page.getByText('Aquí aparecerán todas las cotizaciones que hiciste.');
+    await expect(aviso).toBeVisible();
+    await page.getByLabel('Correo con el que cotizaste').fill('laura@correo.example');
+    await page.getByRole('button', { name: 'Enviarme el código' }).click();
+    await page.getByLabel('Código').fill('123456');
+    await page.getByRole('button', { name: 'Ver mis cotizaciones' }).click();
+    await expect(page.locator('.historial article.cliente')).toContainText('COT-0009 · Playera Polo Trimen');
+    await expect(aviso).toHaveCount(0);
+  });
+
+  test('el carrito vacío muestra su ilustración centrada', async ({ page }) => {
+    await page.goto('/carrito');
+    const dibujo = page.locator('app-carrito-vacio');
+    await expect(dibujo).toBeVisible();
+    await expect(page.getByText('Tu carrito está vacío.')).toBeVisible();
+    const desvio = await dibujo.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2);
+    });
+    expect(desvio).toBeLessThan(2);
   });
 });
 
@@ -506,6 +677,7 @@ test.describe('Carrito y Levantar pedido', () => {
     expect(enviados.map((e) => e.tipo)).toEqual(['pedido', 'pedido']);
     expect(enviados.map((e) => e.producto)).toEqual(['polo-trimen', 'polo-versa']);
     await expect(page.getByRole('link', { name: /Carrito: 0 prendas/ })).toBeVisible();
+    await expect(page.locator('.confirmacion app-palomita')).toBeInViewport();
   });
 
   test('la ficha de la prenda no tiene Levantar pedido: solo está arriba a la derecha', async ({ page }) => {
@@ -584,7 +756,137 @@ test.describe('Bienvenida y colores de la marca', () => {
     await page.getByRole('link', { name: 'Uni +, ir al panel principal' }).click();
     await expect(bienvenida(page)).toBeHidden();
     await expect(page).toHaveURL(/localhost:\d+\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('sienten');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Vestir bien a tu equipo');
+  });
+
+  test('el menú de la bienvenida se enciende al pasar el cursor y con «reducir movimiento» nada viaja', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'sin cursor en el celular');
+    await page.goto('/');
+    const boton = bienvenida(page).getByRole('button', { name: 'Clientes', exact: true });
+    const luz = boton.locator('.luz');
+    await expect(luz).toHaveCSS('opacity', '0');
+    await boton.hover();
+    await expect(luz).toHaveCSS('opacity', '1');
+    await expect(luz.locator('i').first()).toHaveCSS('animation-play-state', 'running');
+    await page.mouse.move(2, 400);
+    await expect(luz).toHaveCSS('opacity', '0');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await boton.hover();
+    await expect(luz).toHaveCSS('opacity', '1');
+    await expect(luz.locator('i').first()).toBeHidden();
+  });
+
+  const nombrePrenda = (page: Page) => bienvenida(page).locator('figcaption strong');
+
+  test('la prenda de la bienvenida cambia sola y se detiene con el cursor encima', async ({ page }) => {
+    await page.goto('/');
+    const primera = await nombrePrenda(page).innerText();
+    await expect(nombrePrenda(page)).not.toHaveText(primera, { timeout: 8000 });
+    await bienvenida(page).locator('figure').hover();
+    const detenida = await nombrePrenda(page).innerText();
+    await page.waitForTimeout(3800);
+    await expect(nombrePrenda(page)).toHaveText(detenida);
+  });
+
+  test('la bienvenida no tiene botón de pausa y los 4 datos caben sin partir los títulos', async ({ page }) => {
+    await page.setViewportSize({ width: 920, height: 760 });
+    await page.goto('/');
+    await expect(bienvenida(page).getByRole('button', { name: /cambio de prendas/ })).toHaveCount(0);
+    const titulos = bienvenida(page).getByRole('list', { name: 'Lo que encontrarás' }).locator('b');
+    await expect(titulos).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    const lineas = await titulos.evaluateAll((bs) => bs.map((b) => Math.round(b.clientHeight / parseFloat(getComputedStyle(b).lineHeight))));
+    expect(lineas).toEqual([1, 1, 1, 1]);
+    // nowrap impide partirse: además, ninguno se sale de su columna
+    expect(await titulos.evaluateAll((bs) => bs.every((b) => b.scrollWidth <= b.parentElement!.clientWidth))).toBe(true);
+  });
+
+  test('la bienvenida ya no tiene «Cómo cotizar» ni invita a desplazarse', async ({ page }) => {
+    await page.goto('/');
+    await expect(bienvenida(page).getByRole('heading', { level: 2, name: 'Qué gusto verte por aquí.' })).toBeVisible();
+    await expect(bienvenida(page).getByText(/Cómo cotizar|desplázate/i)).toHaveCount(0);
+  });
+
+  test('el «+» de la bienvenida se vuelve estrella a los 3,5 s y regresa 5 s después', async ({ page }) => {
+    const signo = bienvenida(page).locator('app-signo-estrella');
+    const estrella = () => signo.evaluate((e) => Number((e as HTMLElement).style.getPropertyValue('--m')));
+    await page.clock.install();
+    await page.goto('/');
+    await expect(signo).toHaveText('+');
+    expect(await estrella()).toBe(0);
+    // Se adelanta el reloj a pasos hasta ver cada figura completa: no depende de lo rápido que vaya la máquina
+    const adelantarHasta = (m: number) =>
+      expect
+        .poll(
+          async () => {
+            await page.clock.runFor(250);
+            return estrella();
+          },
+          { timeout: 20_000, intervals: [0] },
+        )
+        .toBe(m);
+    await adelantarHasta(1);
+    await adelantarHasta(0);
+  });
+
+  test('las líneas del fondo no se cruzan y se mueven despacio', () => {
+    for (const [ancho, alto] of [[1920, 1080], [1366, 768], [390, 844]]) {
+      const base = { ancho, alto, foco: alto * 0.86, paso: 10, lineas: 17, primarias: [2, 8, 13], fase: 0.22, amplitud: 22 };
+      for (let t = 0; t < 180; t += 3) {
+        const ahora = corriente({ ...base, t }).lineas;
+        const despues = corriente({ ...base, t: t + 0.1 }).lineas;
+        ahora.forEach((ys, i) =>
+          ys.forEach((y, j) => {
+            if (i && y - ahora[i - 1][j] < SEPARACION) throw new Error(`líneas ${i - 1} y ${i} demasiado juntas en t=${t}`);
+            if (Math.abs(despues[i][j] - y) > 2) throw new Error(`línea ${i} va a más de 20 px/s en t=${t}`);
+          }),
+        );
+      }
+    }
+  });
+
+  test('con «reducir movimiento» la prenda no avanza sola', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const primera = await nombrePrenda(page).innerText();
+    await page.waitForTimeout(3800);
+    await expect(nombrePrenda(page)).toHaveText(primera);
+  });
+
+  test('la prenda de la bienvenida flota como máximo 8 px hacia arriba y el pie no se mueve', async ({ page }) => {
+    await page.goto('/');
+    const pie = bienvenida(page).locator('figcaption');
+    const flota = bienvenida(page).locator('.flota');
+    const ir = (ms: number) =>
+      flota.evaluate((el, t) => {
+        const animacion = el.getAnimations()[0];
+        animacion.pause();
+        animacion.currentTime = t;
+        return new DOMMatrix(getComputedStyle(el).transform).m42;
+      }, ms);
+    const alturas: number[] = [];
+    // Un ciclo completo de 7 s, tras el 1,1 s de la entrada
+    for (let ms = 1100; ms <= 8100; ms += 500) alturas.push(await ir(ms));
+    expect(Math.min(...alturas)).toBeCloseTo(-8, 1);
+    expect(Math.max(...alturas)).toBeLessThanOrEqual(0);
+    await ir(1100);
+    const abajo = await pie.boundingBox();
+    await ir(4600);
+    expect(await pie.boundingBox()).toEqual(abajo);
+  });
+
+  test('con «reducir movimiento» la bienvenida se ve de inmediato, sin entrada ni levitación', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(bienvenida(page)).toBeVisible();
+    const estado = await bienvenida(page).evaluate((el) => ({
+      animaciones: el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).length,
+      opacidades: ['.barra', '.texto-col .rotulo', 'app-titulo-luz', '.texto', '.acciones', '.shirt-enter', 'figcaption', '.datos'].map(
+        (s) => getComputedStyle(el.querySelector(s)!).opacity,
+      ),
+    }));
+    expect(estado.animaciones).toBe(0);
+    expect(estado.opacidades).toEqual(Array(8).fill('1'));
   });
 
   test('la bienvenida y el panel principal usan los mismos colores de la marca', async ({ page }) => {
@@ -604,6 +906,135 @@ test.describe('Bienvenida y colores de la marca', () => {
     await expect(bienvenida(page)).toBeHidden();
     const principal = await page.getByRole('link', { name: /^Ver los \d+ modelos$/ }).evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(principal).toBe('rgb(7, 70, 95)'); // azul pavo profundo, el de los botones principales
+  });
+});
+
+test.describe('Ventana de categorías de la bienvenida', () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.removeItem('uni-bienvenida')));
+  const bienvenida = (page: Page) => page.getByRole('dialog', { name: 'Bienvenida a Uni +' });
+  const ventana = (page: Page) => page.locator('app-ventana-categoria dialog');
+  const dato = (page: Page, titulo: string) => bienvenida(page).getByRole('button', { name: `Ver ${titulo}` });
+  const TITULOS = ['28 modelos', 'Piqué y dry fit', 'Tallas 28 a 48', 'Bordado incluido'];
+
+  test('cada dato de la franja abre su ventana y Esc la cierra devolviendo el foco', async ({ page }) => {
+    await page.goto('/');
+    for (const titulo of TITULOS) {
+      await dato(page, titulo).click();
+      await expect(page.getByRole('dialog', { name: titulo })).toBeVisible();
+      await expect(ventana(page).getByRole('tab', { name: titulo })).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Escape');
+      await expect(ventana(page)).toHaveCount(0);
+      await expect(dato(page, titulo)).toBeFocused();
+    }
+  });
+
+  test('las pestañas cambian con clic y flechas, y el clic fuera cierra', async ({ page }) => {
+    await page.goto('/');
+    await dato(page, '28 modelos').click();
+    await ventana(page).getByRole('tab', { name: 'Tallas 28 a 48' }).click();
+    await expect(page.getByRole('dialog', { name: 'Tallas 28 a 48' })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(ventana(page).getByRole('tab', { name: 'Piqué y dry fit' })).toBeFocused();
+    await expect(page.getByRole('dialog', { name: 'Piqué y dry fit' })).toBeVisible();
+    await page.mouse.click(2, 2);
+    await expect(ventana(page)).toHaveCount(0);
+    await expect(dato(page, '28 modelos')).toBeFocused();
+  });
+
+  test('con la ventana abierta la bienvenida se queda quieta y al cerrar sigue', async ({ page }) => {
+    await page.goto('/');
+    const flota = () => bienvenida(page).locator('.flota').evaluate((e) => e.getAnimations()[0].playState);
+    await dato(page, '28 modelos').click();
+    await expect(ventana(page)).toBeVisible();
+    expect(await flota()).toBe('paused');
+    await ventana(page).getByRole('button', { name: 'Cerrar' }).click();
+    await expect(ventana(page)).toHaveCount(0);
+    expect(await flota()).toBe('running');
+  });
+
+  test('en modelos se cambia el color y «Ver ficha» entra a la prenda', async ({ page }) => {
+    await page.goto('/');
+    await dato(page, '28 modelos').click();
+    const colores = ventana(page).getByRole('group', { name: 'Colores de Camisa Elegant' });
+    const foto = ventana(page).getByRole('img', { name: 'Camisa Elegant' });
+    await colores.getByRole('button', { name: 'Azul' }).click();
+    await expect(colores.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(foto).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+    await expect(ventana(page).getByRole('list', { name: 'Todo el catálogo' })).toContainText('17 polos');
+    await ventana(page).locator('article', { hasText: 'Camisa Elegant' }).getByRole('link', { name: 'Ver ficha' }).click();
+    await expect(bienvenida(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/producto\/camisa-elegant$/);
+  });
+
+  test('en bordado la cotización avanza sola y al final invita a empezar', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/');
+    await bienvenida(page).getByRole('button', { name: /Bordado incluido/ }).click();
+    const demo = ventana(page).locator('app-demo-cotizacion');
+    const actual = demo.locator('[aria-current="step"]');
+    await expect(actual).toHaveText('Paso 1: Elige tu prenda');
+    const adelantarHasta = (listo: () => Promise<boolean>) =>
+      expect
+        .poll(async () => (await page.clock.runFor(500), listo()), { timeout: 30_000, intervals: [0] })
+        .toBe(true);
+    await adelantarHasta(async () => (await actual.textContent())!.includes('Paso 2'));
+    // Se salta al último paso para no esperar el recorrido entero
+    await demo.getByRole('button', { name: /Paso 6/ }).click();
+    await page.mouse.move(2, 2);
+    await adelantarHasta(async () => (await demo.locator('.final.visible').count()) === 1);
+    await page.clock.runFor(1000);
+    await demo.getByRole('button', { name: 'Empezar mi cotización' }).click();
+    await expect(bienvenida(page)).toHaveCount(0);
+    await expect(page.locator('article.tarjeta')).toHaveCount(28);
+  });
+
+  test('en tallas se cambia de talla con botones y flechas, en hombre y en mujer', async ({ page }) => {
+    await page.goto('/');
+    await dato(page, 'Tallas 28 a 48').click();
+    const talla = ventana(page).locator('output');
+    await ventana(page).getByRole('button', { name: '44', exact: true }).click();
+    await expect(talla).toHaveText('44');
+    await ventana(page).getByRole('slider', { name: 'Talla' }).press('ArrowRight');
+    await expect(talla).toHaveText('46');
+    await expect(ventana(page).getByText('En sombra: talla 44')).toBeVisible();
+    await ventana(page).getByRole('button', { name: 'Mujer' }).click();
+    await ventana(page).getByRole('button', { name: 'XXXG', exact: true }).click();
+    await expect(talla).toHaveText('XXXG');
+  });
+});
+
+test.describe('Ventanas de «Cómo cotizar»', () => {
+  const ventana = (page: Page) => page.locator('app-ventana-categoria dialog');
+  const PASOS = ['Elige modelo y color', 'Elige tu talla', 'Cotiza en un clic'];
+
+  test('cada paso abre su ventana con las tres pestañas y Esc devuelve el foco', async ({ page }) => {
+    await page.goto('/');
+    for (const titulo of PASOS) {
+      const paso = page.locator('.lista-pasos').getByRole('button', { name: titulo });
+      await paso.click();
+      await expect(page.getByRole('dialog', { name: titulo })).toBeVisible();
+      await expect(ventana(page).getByRole('tab')).toHaveText(PASOS.map((t) => new RegExp(t)));
+      await page.keyboard.press('Escape');
+      await expect(ventana(page)).toHaveCount(0);
+      await expect(paso).toBeFocused();
+    }
+  });
+
+  test('el video se repite solo, sin pausa con el ratón encima y con la cámara fija', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/');
+    await page.locator('.lista-pasos').getByRole('button', { name: 'Elige tu talla' }).click();
+    const demo = ventana(page).locator('app-demo-cotizacion');
+    await demo.locator('.cine').hover();
+    const actual = demo.locator('[aria-current="step"]');
+    const adelantarHasta = (texto: string) =>
+      expect
+        .poll(async () => (await page.clock.runFor(500), actual.textContent()), { timeout: 30_000, intervals: [0] })
+        .toContain(texto);
+    await adelantarHasta('Mujer');
+    await adelantarHasta('Hombre'); // volvió a empezar
+    await adelantarHasta('Mujer');
+    expect(await demo.locator('.camara').evaluateAll((c) => c.map((e) => getComputedStyle(e).transform))).toEqual(['none', 'none']);
   });
 });
 
@@ -676,7 +1107,7 @@ test.describe('Aviso al enviar la cotización', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Acepto y cotizar' }).click();
     await expect(page.getByRole('status')).toContainText('COT-0031');
     await expect(page.getByRole('status')).toContainText('el correo no se pudo enviar');
-    await expect(page.getByRole('alert').filter({ hasText: 'Cotización guardada, pero el correo no se pudo enviar' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Tu cotización quedó guardada' })).toBeVisible();
     await expect(page.getByText('Enviamos el correo a')).toHaveCount(0);
   });
 });
@@ -702,3 +1133,22 @@ test.describe('Botón Cotizar', () => {
   });
 });
 
+test.describe('Carga', () => {
+  test('mientras llega la prenda hay esqueleto, y al llegar se quita sin mover el pie', async ({ page }) => {
+    let soltar!: () => void;
+    const espera = new Promise<void>((listo) => (soltar = listo));
+    await page.route('**/polos-recorte/trimen.webp', async (route) => {
+      await espera;
+      await route.continue();
+    });
+    await page.goto('/producto/polo-trimen', { waitUntil: 'commit' });
+    const prenda = page.locator('.galeria app-prenda-recortada');
+    await expect(prenda).toHaveAttribute('aria-busy', 'true');
+    await expect(prenda).toHaveClass(/cargando/);
+    soltar();
+    await expect(prenda).toHaveAttribute('aria-busy', 'false');
+    await page.locator('ul.colores button.color', { hasText: 'Azul' }).click();
+    await expect(prenda).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
+    expect((await page.locator('main#principal').boundingBox())!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+  });
+});

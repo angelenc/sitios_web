@@ -1,0 +1,15 @@
+<section class="faq" [class.esperando]="entrada() === 'esperando'" [class.visible]="entrada() === 'visible'" id="preguntas" aria-labelledby="faq-titulo">
+  <div class="faq-intro">
+    <p class="etiqueta-seccion">04 — Preguntas frecuentes</p>
+    <h2 id="faq-titulo" class="pasos-titulo">Lo que todos preguntan.</h2>
+    <p class="nota">Cada cotización llega también al equipo de servicio, que la revisa contigo.</p>
+  </div>
+  <div class="faq-lista" #lista>
+    @for (f of preguntas; track f.p) {
+      <details [style.--i]="$index">
+        <summary>{{ f.p }}<span class="signo" aria-hidden="true"></span></summary>
+        <p>{{ f.r }}</p>
+      </details>
+    }
+  </div>
+</section>

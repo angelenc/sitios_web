@@ -2,12 +2,6 @@ export type Corte = 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | '
 
 export type Categoria = 'Polos' | 'Camisas' | 'Equipo alimenticio' | 'Gorras';
 
-/**
- * Cada polo es de un solo corte: hombre (tallas 28 a 48) o mujer (XCH a XXXG). El equipo alimenticio es unisex:
- * el catálogo da las dos tablas de tallas.
- */
-export type Genero = 'Hombre' | 'Mujer' | 'Unisex';
-
 /** Nombre del tipo de prenda en la ficha del producto. */
 export const TIPO_CORTE: Readonly<Record<Corte, string>> = {
   camiseta: 'Camiseta',
@@ -52,7 +46,6 @@ export interface Producto {
   nombre: string;
   corte: Corte;
   categoria: Categoria;
-  genero: Genero;
   material: string;
   descripcion: string;
   etiqueta?: string;
@@ -65,6 +58,7 @@ export interface Producto {
   capas?: readonly CapaPrenda[];
   /** Colores de fábrica de la prenda (hasta 3, el principal primero): los muestra el botón «Predeterminado». */
   originales?: readonly string[];
+  /** Todas son unisex: las de hombre (28 a 48) y las de mujer (XCH a XXXG), como en el catálogo. Ver utils/tallas.ts. */
   tallas: string[];
   colores: ColorProducto[];
 }

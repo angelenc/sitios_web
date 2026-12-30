@@ -1,0 +1,183 @@
+:host {
+  display: block;
+}
+
+.faq {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 5vw, 4rem);
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  border-top: 1px solid var(--linea);
+  scroll-margin-top: 5.5rem; /* debajo de la cabecera fija */
+}
+@media (max-width: 900px) {
+  .faq {
+    grid-template-columns: 1fr;
+  }
+}
+.pasos-titulo {
+  font-size: var(--t-xl);
+}
+.nota {
+  margin: 1.5rem 0 0;
+  max-width: 52ch;
+  color: var(--tinta-2);
+}
+
+/* Líneas divisorias en pseudo-elementos para poder dibujarlas con scaleX */
+.faq-lista,
+details {
+  position: relative;
+}
+.faq-lista::before,
+details::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--linea);
+  transform-origin: left;
+}
+.faq-lista::before {
+  top: 0;
+}
+details::after {
+  bottom: 0;
+}
+
+summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  font-size: var(--t-m);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  transition: transform 0.2s var(--ease-salida);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+details p {
+  padding: 0 3rem 1.25rem 0;
+  color: var(--tinta-2);
+  max-width: 62ch;
+}
+
+/* Más que al abrir gira y queda en menos */
+.signo {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--linea);
+  border-radius: 50%;
+  transition:
+    transform 0.3s var(--ease-salida),
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.signo::before,
+.signo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 1.5px;
+  background: currentColor;
+  transition:
+    transform 0.3s var(--ease-salida),
+    background-color 0.3s;
+}
+.signo::after {
+  width: 1.5px;
+  height: 12px;
+}
+details[open] .signo {
+  transform: rotate(180deg);
+  background: var(--pavo-profundo);
+  border-color: var(--pavo-profundo);
+  color: var(--papel);
+}
+details[open] .signo::after {
+  transform: scaleY(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    summary:hover {
+      transform: translateX(4px);
+    }
+    details:not([open]) summary:hover .signo {
+      transform: rotate(90deg);
+      border-color: var(--acento);
+    }
+  }
+
+  /* Despliegue: sin soporte simplemente se abre */
+  .faq {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.32s var(--ease-salida),
+      content-visibility 0.32s allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+  details[open] p {
+    animation: asomar 0.32s var(--ease-salida) backwards;
+  }
+
+  /* Entrada: una pregunta tras otra */
+  .esperando summary {
+    opacity: 0;
+  }
+  .esperando .faq-lista::before,
+  .esperando details::after {
+    transform: scaleX(0);
+  }
+  .visible summary {
+    animation: subir-pregunta 0.45s var(--ease-salida) backwards;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+  .visible .faq-lista::before,
+  .visible details::after {
+    animation: dibujar-linea 0.45s var(--ease-salida) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+}
+
+@keyframes asomar {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes subir-pregunta {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes dibujar-linea {
+  from {
+    transform: scaleX(0);
+  }
+}

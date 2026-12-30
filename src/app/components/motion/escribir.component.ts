@@ -14,17 +14,27 @@ import { reducirMovimiento } from '../../utils/movimiento';
     @if (mostrado().length < texto().length) {
       <span class="cursor" aria-hidden="true"></span>
     }
+    <!-- lo que falta ocupa ya su sitio (invisible): el titular no crece ni empuja la página al escribirse -->
+    <span class="resto" aria-hidden="true">{{ texto().slice(mostrado().length) }}</span>
   `,
   styles: `
     :host {
       display: inline;
     }
+    .resto {
+      visibility: hidden;
+    }
+    /* el cursor no ocupa ancho: no cambia dónde corta el renglón */
     .cursor {
-      display: inline-block;
+      position: relative;
+    }
+    .cursor::after {
+      content: '';
+      position: absolute;
+      left: 0.06em;
+      top: 0.2em;
       width: 0.07em;
       height: 0.86em;
-      margin-left: 0.06em;
-      vertical-align: -0.06em;
       background: currentColor;
       animation: parpadeo 0.9s steps(1) infinite;
     }

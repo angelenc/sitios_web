@@ -33,3 +33,13 @@ export function muestraOriginal(p: { originales?: readonly string[] }): string |
   const paso = 100 / c.length;
   return `linear-gradient(90deg, ${c.map((h, i) => `${h} 0 ${((i + 1) * paso).toFixed(2)}%`).join(', ')})`;
 }
+
+/** Tono de la pared de una tarjeta: el color elegido o el de fábrica más vivo; celeste si es negro, blanco o gris. */
+export function tonoDeFondo(p: { originales?: readonly string[] }, hex?: string): string {
+  const viveza = (h: string) => {
+    const canales = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return Math.max(...canales) - Math.min(...canales);
+  };
+  const tono = hex ?? [...(p.originales ?? [])].sort((a, b) => viveza(b) - viveza(a))[0];
+  return tono && viveza(tono) >= 22 ? tono : '#7fd3f0';
+}

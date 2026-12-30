@@ -1,8 +1,10 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CamposClienteComponent } from '../../components/campos-cliente/campos-cliente.component';
+import { CarritoVacioComponent } from '../../components/carrito-vacio/carrito-vacio.component';
+import { PalomitaComponent } from '../../components/motion/palomita.component';
 import { Cotizacion } from '../../models/pedido.model';
 import { AvisoService } from '../../services/aviso.service';
 import { CarritoService } from '../../services/carrito.service';
@@ -10,11 +12,12 @@ import { CatalogoService } from '../../services/catalogo.service';
 import { ClientesService } from '../../services/clientes.service';
 import { mensajeDeError } from '../../utils/api';
 import { detalleLineas } from '../../utils/colores';
+import { reducirMovimiento } from '../../utils/movimiento';
 import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
 
 @Component({
   selector: 'app-carrito',
-  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, CamposClienteComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, CamposClienteComponent, PalomitaComponent, CarritoVacioComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './carrito.page.html',
   styleUrl: './carrito.page.scss',
@@ -24,6 +27,8 @@ export class CarritoPage {
   private readonly clientes = inject(ClientesService);
   private readonly notificacion = inject(AvisoService);
   private readonly catalogo = inject(CatalogoService);
+
+  private readonly confirmacion = viewChild<ElementRef<HTMLElement>>('confirmacion');
 
   protected readonly detalleLineas = detalleLineas;
   protected readonly cliente = crearFormCliente();
@@ -84,5 +89,7 @@ export class CarritoPage {
       else this.notificacion.mostrar(`${texto}, pero el correo no se pudo enviar`, 'error');
     }
     this.enviando.set(false);
+    // En celular el formulario queda muy abajo: se lleva la confirmación a la vista
+    if (enviados > 0) setTimeout(() => this.confirmacion()?.nativeElement.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
   }
 }

@@ -1,5 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AvisoComponent } from './components/aviso/aviso.component';
 import { BienvenidaComponent } from './components/bienvenida/bienvenida.component';
 import { CarritoService } from './services/carrito.service';
@@ -24,6 +24,9 @@ export class App {
   readonly entrando = signal(false);
   /** La bienvenida sale en cada carga de la página (también al refrescar). El logo lleva al panel principal. */
   readonly bienvenida = signal(!sessionStorage.getItem(OMITIR_BIENVENIDA));
+  private readonly router = inject(Router);
+  /** Mientras llega la página pedida (con red lenta tarda 1-2 s) se ve una barra arriba. */
+  protected readonly navegando = computed(() => !!this.router.currentNavigation());
 
   cerrarBienvenida(): void {
     this.bienvenida.set(false);

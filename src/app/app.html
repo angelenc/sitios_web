@@ -1,5 +1,9 @@
 <a class="saltar" href="#principal">Saltar al contenido</a>
 
+@if (navegando()) {
+  <div class="barra-carga" aria-hidden="true"></div>
+}
+
 <header class="cabecera" [attr.inert]="bienvenida() ? '' : null">
   <a routerLink="/" class="marca" aria-label="Uni +, ir al panel principal">
     <span class="marca-nombre">Uni +</span>
@@ -23,7 +27,10 @@
         <circle cx="17" cy="19" r="1.4" />
       </svg>
       @if (carrito.prendas() > 0) {
-        <span class="carrito-n" aria-hidden="true">{{ carrito.prendas() }}</span>
+        <!-- track por número: al cambiar se crea de nuevo y la insignia da un salto -->
+        @for (n of [carrito.prendas()]; track n) {
+          <span class="carrito-n" aria-hidden="true">{{ n }}</span>
+        }
       }
     </a>
     <a class="boton secundario pedido" routerLink="/carrito">Levantar pedido</a>
@@ -59,7 +66,8 @@
   </nav>
 
   <p class="pie-legal">
-    <span>© 2026 Uni + camisería</span>
+    <span>© 2027 Uni + camisería</span>
+    <a routerLink="/privacidad">Políticas de privacidad</a>
     <span>Cada cotización envía copia al equipo de servicio.</span>
   </p>
 </footer>

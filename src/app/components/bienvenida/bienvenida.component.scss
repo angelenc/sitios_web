@@ -16,8 +16,8 @@
 .cortinas i {
   flex: 1;
   background: var(--pavo);
-  /* medio píxel de solape para que no asome una línea entre paneles */
-  margin-right: -0.5px;
+  /* solape para que no asome una línea entre paneles, tampoco con el zoom al 125 % */
+  margin-right: -2px;
   transition: transform 0.4s var(--ease-salida) calc(var(--i) * 20ms);
 }
 :host(.saliendo) .cortinas i {
@@ -31,7 +31,7 @@
   left: 0;
   width: 1040px;
   height: 1040px;
-  background: radial-gradient(closest-side, rgb(var(--cielo-rgb) / 0.3), transparent);
+  background: radial-gradient(closest-side, rgb(var(--cielo-rgb) / 0.16), transparent);
   transform: translate3d(calc(70vw - 520px), calc(30vh - 520px), 0);
   will-change: transform;
   transition: opacity 0.3s;
@@ -42,13 +42,15 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   height: 100%;
-  padding: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 5vw, 4rem) clamp(1rem, 3vw, 2rem);
-  overflow-y: auto;
+  padding: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 5vw, 4rem) clamp(0.5rem, 1.2vw, 1.5rem);
+  /* la prenda entra deslizándose desde fuera del borde en el celular */
+  overflow: hidden auto;
   transition:
     opacity 0.3s var(--ease-salida),
     transform 0.3s var(--ease-salida);
 }
 :host(.saliendo) .contenido,
+:host(.saliendo) app-fondo-hilos,
 :host(.saliendo) .resplandor {
   opacity: 0;
 }
@@ -57,11 +59,20 @@
 }
 
 .barra {
+  /* la prenda sube hasta la altura del menú: la barra queda por encima y los botones reciben el clic */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem 1.5rem;
+}
+@media (min-width: 700px) {
+  .barra {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
 }
 /* Logo con presencia: más grande, con el + en azul claro y un halo suave */
 .logo {
@@ -74,17 +85,16 @@
   letter-spacing: -0.02em;
   filter: drop-shadow(0 0 22px rgb(var(--cielo-rgb) / 0.45));
 }
-.marca b {
-  font-weight: 400;
-  color: var(--cielo);
-}
 .marca-sub {
   padding-left: 0.2rem;
   color: var(--cielo);
+  font-size: 0.875rem;
 }
 /* Mismo menú que la cabecera del catálogo: Catálogo, Clientes y Cotizar */
 .menu {
   display: flex;
+  justify-content: center;
+  margin-inline: auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
@@ -102,23 +112,23 @@
   border-radius: 999px;
   background: transparent;
   color: var(--papel);
-  font: 600 var(--t-s)/1 var(--sans);
+  font: 600 var(--t-m) / 1 var(--grotesca);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, translate 0.2s var(--ease-salida), scale 0.16s var(--ease-salida);
-}
-@media (hover: hover) and (pointer: fine) {
-  .menu nav button:hover {
-    background: rgb(243 239 232 / 0.18);
-  }
+  transition: translate 0.2s var(--ease-salida), scale 0.16s var(--ease-salida);
 }
 .menu .cotizar {
   padding: 0.85rem 1.4rem;
   background: var(--papel);
   color: var(--tinta-cielo);
+  /* el levantamiento de 2 px al pasar el cursor es el común de styles.scss */
+  transition:
+    translate 0.3s var(--ease-salida),
+    box-shadow 0.3s var(--ease-salida),
+    scale 0.16s var(--ease-salida);
 }
 @media (hover: hover) and (pointer: fine) {
   .menu .cotizar:hover {
-    background: var(--cielo);
+    box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.5);
   }
 }
 .menu button:active {
@@ -128,23 +138,147 @@
   outline: 2px solid var(--papel);
   outline-offset: 3px;
 }
-.mono {
-  font: 600 var(--t-xs)/1.4 var(--sans);
+/* Luz de los botones del menú: resplandor de fondo que sigue al cursor y destello que recorre el borde.
+   Ambas capas van bajo el texto y sobre el fondo del botón. */
+.menu button {
+  position: relative;
+  isolation: isolate;
+}
+.menu button::before,
+.luz {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.menu button::before {
+  --brillo: rgb(0 240 255 / 0.16);
+  /* base oscura: el texto claro se lee mejor encendido que en reposo y la luz resalta */
+  --base: rgb(4 32 44 / 0.45);
+  background:
+    radial-gradient(70px circle at var(--x, 50%) var(--y, 50%), var(--brillo), transparent),
+    var(--base);
+}
+.menu .cotizar::before {
+  --brillo: rgb(0 240 255 / 0.1);
+  --base: transparent;
+}
+.luz {
+  filter: drop-shadow(0 0 3px rgb(0 240 255 / 0.8));
+}
+/* la máscara deja solo un anillo del grosor del relleno */
+.anillo {
+  --grosor: 2px;
+  position: absolute;
+  inset: 0;
+  padding: var(--grosor);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(0 240 255 / 0.28);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+/* cada punto recorre el contorno a velocidad constante, un poco detrás del anterior (--k) */
+.anillo i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  background: radial-gradient(closest-side, var(--estela, #00f0ff) 45%, transparent);
+  opacity: calc(1 - var(--k) * 0.095);
+  offset-path: inset(calc(var(--grosor) / 2) round 999px);
+  animation: recorre 2.2s linear calc(var(--k) * 40ms - 2.2s) infinite paused;
+}
+.anillo i:nth-last-child(-n + 2) {
+  --estela: #f4ffff;
+}
+@keyframes recorre {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+/* sobre papel el cian se pierde: el anillo sobresale hacia el fondo oscuro, más grueso y con halo */
+.cotizar .luz {
+  inset: -2px;
+  filter: drop-shadow(0 0 3px #00f0ff) drop-shadow(0 0 7px rgb(0 240 255 / 0.75));
+}
+.cotizar .anillo {
+  --grosor: 2.5px;
+}
+.menu button:focus-visible::before,
+.menu button:focus-visible .luz {
+  opacity: 1;
+}
+.menu button:focus-visible:not(:hover)::before {
+  --x: 50% !important;
+  --y: 50% !important;
+}
+.menu button:focus-visible .anillo i {
+  animation-play-state: running;
+}
+@media (hover: hover) and (pointer: fine) {
+  .menu button:hover::before,
+  .menu button:hover .luz {
+    opacity: 1;
+  }
+  .menu button:hover .anillo i {
+    animation-play-state: running;
+  }
+}
+@media (hover: none) {
+  .menu button:active::before {
+    opacity: 1;
+    transition-duration: 0.08s;
+  }
+  .anillo i {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu button::before {
+    --x: 50% !important;
+    --y: 50% !important;
+  }
+  .anillo {
+    box-shadow: inset 0 0 0 2.5px #00f0ff;
+  }
+  .anillo i {
+    display: none;
+  }
+}
+@supports not (offset-path: inset(0 round 1px)) {
+  .anillo {
+    box-shadow: inset 0 0 0 2.5px #00f0ff;
+  }
+  .anillo i {
+    display: none;
+  }
+}
+.rotulo {
+  font: 600 0.9375rem / 1.4 var(--grotesca);
   letter-spacing: var(--espaciado-rotulo);
   text-transform: uppercase;
-  color: rgb(243 239 232 / 0.65);
+  color: #e9f4f8;
 }
 
 .centro {
   display: grid;
   align-content: center;
   gap: 2rem;
-  padding-block: 1.5rem;
+  padding-block: 1rem 0;
 }
 .texto-col {
   display: grid;
   justify-items: start;
-  gap: 1.4rem;
+  gap: clamp(0.75rem, 2vh, 1.4rem);
   min-width: 0;
 }
 .acciones {
@@ -152,195 +286,161 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
-.secundaria {
-  padding: 1rem 1.4rem;
-  border: 1px solid rgb(243 239 232 / 0.35);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--papel);
-  font: 600 var(--t-m)/1 var(--sans);
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, translate 0.2s var(--ease-salida), scale 0.16s var(--ease-salida);
-}
-@media (hover: hover) and (pointer: fine) {
-  .secundaria:hover {
-    border-color: var(--papel);
-    background: rgb(243 239 232 / 0.08);
-  }
-}
-.secundaria:focus-visible {
-  outline: 2px solid var(--papel);
-  outline-offset: 4px;
-}
-.escena {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 1.5rem 1rem 1rem;
-  border-radius: 28px;
-  background: radial-gradient(circle at 50% 40%, rgb(var(--cielo-rgb) / 0.3), rgb(243 239 232 / 0.08) 70%);
-  border: 1px solid rgb(243 239 232 / 0.12);
-}
-.escena img {
-  width: auto;
-  max-width: 100%;
-  max-height: min(46vh, 480px);
-  object-fit: contain;
-  filter: drop-shadow(0 24px 30px rgb(0 0 0 / 0.45));
-}
-.escena img {
-  /* La camisa flota despacio: solo `translate`, así no choca con el transform de la entrada */
-  animation: flota-prenda 6s ease-in-out infinite;
-}
-@keyframes flota-prenda {
-  0%,
-  100% {
-    translate: 0 6px;
-  }
-  50% {
-    translate: 0 -8px;
-  }
-}
-.escena figcaption {
-  margin-top: 0.75rem;
-  text-align: center;
-}
 @media (min-width: 900px) {
   .centro {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
     align-items: center;
     gap: 3rem;
   }
-  .escena img {
-    max-height: min(62vh, 560px);
-  }
-}
-h2 {
-  font: 400 var(--t-xxl) / 1.05 var(--serif);
-  letter-spacing: -0.02em;
-  font-weight: 400;
-}
-h2 em {
-  color: var(--cielo);
-  text-shadow:
-    0 0 18px rgb(var(--cielo-rgb) / 0.55),
-    0 0 60px rgb(var(--cielo-rgb) / 0.3);
-}
-.linea {
-  display: block;
-  overflow: hidden;
-  /* el hueco evita recortar los descendentes de la serif */
-  padding: 0.04em 0.06em 0.12em 0;
-  margin-bottom: -0.1em;
-}
-.linea > span {
-  display: block;
-  transform: translateY(115%);
-  animation: sube 0.5s var(--ease-salida) calc(var(--d) * 0.3ms) forwards;
 }
 .texto {
   max-width: 44ch;
-  font-size: var(--t-m);
-  color: rgb(243 239 232 / 0.78);
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  color: #f2f8fa;
 }
 
+/* Etiqueta cosida: papel con pespunte interior y un disco con la flecha */
 .entrar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.6rem;
-  border: 1px solid var(--cielo);
+  gap: clamp(0.75rem, 3vw, 1.25rem);
+  padding: 0.5rem 0.5rem 0.5rem clamp(1.25rem, 6vw, 2rem);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
-  color: var(--papel);
-  font: 600 var(--t-m)/1 var(--sans);
+  background: var(--papel);
+  color: var(--tinta-cielo);
+  font: 600 clamp(1.125rem, 5.6vw, var(--t-l)) / 1 var(--grotesca);
+  white-space: nowrap;
   cursor: pointer;
   box-shadow:
-    0 0 0 0 rgb(var(--cielo-rgb) / 0),
-    inset 0 0 18px rgb(var(--cielo-rgb) / 0.25);
+    inset 0 1px 0 #fff,
+    inset 0 -3px 6px rgb(var(--pavo-rgb) / 0.14),
+    0 14px 30px -12px rgb(0 0 0 / 0.5),
+    0 0 22px rgb(0 240 255 / 0.16);
   transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    translate 0.2s var(--ease-salida),
+    translate 0.3s var(--ease-salida),
+    box-shadow 0.3s var(--ease-salida),
     scale 0.16s var(--ease-salida);
 }
-.entrar:focus-visible {
-  background: var(--cielo);
-  color: var(--tinta-cielo);
-  box-shadow:
-    0 0 28px 2px rgb(var(--cielo-rgb) / 0.55),
-    inset 0 0 0 rgb(0 0 0 / 0);
+/* pespunte */
+.entrar::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed rgb(var(--pavo-rgb) / 0.45);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* brillo diagonal: entre el papel y el texto */
+.entrar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  transform: translateX(-150%) skewX(-20deg);
+}
+.disco {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--pavo-profundo);
+  color: var(--papel);
+}
+.disco span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition: transform 0.35s var(--ease-salida);
+}
+.disco span + span {
+  transform: translateX(-100%);
 }
 @media (hover: hover) and (pointer: fine) {
   .entrar:hover {
-    background: var(--cielo);
-    color: var(--tinta-cielo);
     box-shadow:
-      0 0 28px 2px rgb(var(--cielo-rgb) / 0.55),
-      inset 0 0 0 rgb(0 0 0 / 0);
+      inset 0 1px 0 #fff,
+      inset 0 -3px 6px rgb(var(--pavo-rgb) / 0.14),
+      0 18px 34px -12px rgb(0 0 0 / 0.55),
+      0 0 34px rgb(0 240 255 / 0.36);
   }
 }
 .entrar:focus-visible {
   outline: 2px solid var(--papel);
   outline-offset: 4px;
+  /* styles.scss pone «resize: vertical» al enfocar botones y con overflow oculto asoma el tirador */
+  resize: none;
 }
 .entrar:active {
   scale: 0.97;
 }
-
-.pista {
-  padding-top: 1rem;
-}
-.datos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.datos li {
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.75rem 0.9rem;
-  border-left: 2px solid var(--cielo);
-  background: rgb(243 239 232 / 0.05);
-  border-radius: 0 12px 12px 0;
-  font-size: var(--t-s);
-  color: rgb(243 239 232 / 0.78);
-}
-.datos b {
-  font-weight: 600;
-  font-size: var(--t-m);
-  color: var(--papel);
-}
-
-.aparece {
-  opacity: 0;
-  transform: translateY(14px);
-  animation: aparece 0.3s var(--ease-salida) calc(var(--d) * 0.3ms) forwards;
-}
-
-@keyframes sube {
-  to {
-    transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .entrar::after {
+    animation: brillo 6s ease-in-out 1.5s infinite;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .entrar:hover .disco span {
+      transform: translateX(100%);
+    }
+    .entrar:hover .disco span + span {
+      transform: none;
+    }
   }
 }
-@keyframes aparece {
+@keyframes brillo {
+  from {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  22%,
   to {
-    opacity: 1;
-    transform: none;
+    transform: translateX(400%) skewX(-20deg);
+  }
+}
+
+/* aire entre el nombre de la prenda y los botones de la franja */
+.datos {
+  margin-top: 0.75rem;
+}
+/* Ventanas bajas (portátil con zoom): se aprieta el aire, no la prenda */
+@media (min-width: 900px) and (max-height: 820px) {
+  .contenido {
+    padding-top: 1.25rem;
+  }
+  .centro {
+    padding-top: 0;
+  }
+}
+
+/* Entrada de carga, una sola vez; --d es el retardo en ms */
+.aparece {
+  animation: aparece 0.75s var(--ease-salida) calc(var(--d) * 1ms) both;
+}
+.fundido {
+  animation: fundido 0.6s var(--ease-salida) both;
+}
+@keyframes aparece {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes fundido {
+  from {
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .escena img,
-  .linea > span,
-  .aparece {
+  .aparece,
+  .fundido {
     animation: none;
-    transform: none;
-    opacity: 1;
   }
   .cortinas i,
   .contenido {

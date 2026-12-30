@@ -30,6 +30,8 @@
   --sombra-tarjeta: 0 1px 0 rgb(22 20 17 / 0.04), 0 18px 40px -24px rgb(22 20 17 / 0.28);
   --sans: 'Source Sans 3', system-ui, sans-serif;
   --serif: 'Fraunces', Georgia, serif;
+  /* Solo en la bienvenida: menú, botón, datos y nombre de la prenda */
+  --grotesca: 'Bricolage Grotesque', var(--sans);
   /* Escala tipográfica fluida (6 pasos) y pesos: solo 400 (texto y títulos) y 600 (énfasis e interfaz) */
   --t-xs: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
   --t-s: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
@@ -422,4 +424,58 @@ textarea:focus-visible {
   justify-items: center;
   gap: 1rem;
   color: var(--tinta-2);
+}
+
+/* El pie no salta mientras llega la página: el hueco del contenido ya mide una pantalla. */
+main#principal {
+  min-height: 100svh;
+}
+
+/* Señal mientras llega la aplicación (app-root aún vacío); espera 150 ms para no parpadear. */
+app-root:empty::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 3px solid rgb(22 20 17 / 0.15);
+  border-top-color: rgb(22 20 17 / 0.6);
+  border-radius: 50%;
+  opacity: 0;
+  animation: arranque-ver 0.01s 0.15s forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-root:empty::after {
+    animation:
+      arranque-ver 0.01s 0.15s forwards,
+      arranque-girar 0.8s linear infinite;
+  }
+}
+@keyframes arranque-ver {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes arranque-girar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Sombra de la prenda en el piso del escenario: una sola, oscura en el contacto y cada vez más suave hacia afuera, con
+   algo del color del telón. Muchos pasos pequeños: con pocos se notaban bordes, como manchas */
+.shirt-shadow {
+  border-radius: 50%;
+  --sombra: color-mix(in oklab, var(--tono) 28%, #0d0708);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--sombra) 74%, transparent),
+    color-mix(in srgb, var(--sombra) 62%, transparent) 22%,
+    color-mix(in srgb, var(--sombra) 42%, transparent) 44%,
+    color-mix(in srgb, var(--sombra) 21%, transparent) 66%,
+    color-mix(in srgb, var(--sombra) 7%, transparent) 85%,
+    transparent
+  );
 }

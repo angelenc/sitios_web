@@ -1,0 +1,209 @@
+<ol class="avance" aria-label="Pasos para cotizar">
+  @for (e of escenas(); track e.titulo; let i = $index) {
+    <li [class.hecho]="i < paso() || terminado()" [class.actual]="i === paso()">
+      <button type="button" [attr.aria-current]="i === paso() ? 'step' : null" (click)="saltar(i)">
+        <span class="visualmente-oculto">{{ continuo() ? '' : 'Paso ' + (i + 1) + ': ' }}{{ e.titulo }}</span>
+        <span class="tramo" aria-hidden="true"><i></i></span>
+      </button>
+    </li>
+  }
+</ol>
+
+<div class="cine" (pointerenter)="conRaton($event, true)" (pointerleave)="conRaton($event, false)" (pointerup)="tocar($event)">
+  <div #pista class="pista" [class.corte]="corte()" [style.--paso]="paso()">
+    @for (e of escenas(); track e.titulo; let i = $index) {
+      <section class="escena" [class.activa]="i === paso()" [class.pasada]="i < paso()" [attr.inert]="i === paso() ? null : ''" [attr.aria-label]="continuo() ? e.titulo : 'Paso ' + (i + 1) + ': ' + e.titulo">
+        <div class="texto">
+          <span class="numero" aria-hidden="true">{{ continuo() ? numero() : i + 1 }}</span>
+          <p class="de">Paso {{ continuo() ? numero() + ' de 3' : i + 1 + ' de ' + escenas().length }}</p>
+          <h3>
+            @for (p of e.titulo.split(' '); track $index) {
+              <span class="palabra"><span [style.--i]="$index">{{ p }}</span></span>{{ ' ' }}
+            }
+          </h3>
+          <p class="explica">{{ e.texto }}</p>
+          @if (!continuo() && i === escenas().length - 1) {
+            <div class="final" [class.visible]="terminado()" [attr.inert]="terminado() ? null : ''">
+              <button type="button" class="empezar" (click)="empezar.emit()">Empezar mi cotización <span aria-hidden="true">→</span></button>
+              <button type="button" class="otra" (click)="saltar(0)">Ver otra vez</button>
+            </div>
+          }
+        </div>
+
+        <div class="pantalla" aria-hidden="true">
+          <div class="lienzo">
+            <div class="camara">
+              <div class="hoja" [class.tela]="e.vista === 'bordado'">
+                <div class="cabeza"><b>Uni <em>+</em></b><i></i><i></i><i class="lleno"></i></div>
+                @switch (e.vista) {
+                  @case ('prenda') {
+                    <div class="cartas" [class.elegida]="elegida()">
+                      @for (p of cartas(); track p.slug; let c = $index) {
+                        <div [class]="'carta c' + c" [class.senalada]="senalada() === p.slug">
+                          <div class="arco" [style.--tono]="p.originales?.[0]"><img [src]="p.recorte" alt="" /></div>
+                          <b>{{ p.nombre }}</b>
+                          <small>{{ p.material.split(' · ')[0] }}</small>
+                        </div>
+                      }
+                    </div>
+                  }
+                  @case ('color') {
+                    <div class="ficha">
+                      <div class="arco muestra" [style.--tono]="hexActual() ?? prenda.originales?.[0]">
+                        <app-prenda-recortada [src]="prenda.recorte!" [color]="hexActual()" [capas]="prenda.capas ?? []" [variantes]="variantes()" />
+                      </div>
+                      <div class="lado">
+                        <b class="nombre">{{ prenda.nombre }}</b>
+                        <small>{{ prenda.material }}</small>
+                        <span class="leyenda">Color <em>{{ color() ?? 'Original' }}</em></span>
+                        <div class="puntos">
+                          @for (c of colores; track c.nombre) {
+                            <span [class]="'punto k-' + c.nombre" [class.activo]="color() === c.nombre"><i [style.background]="c.hex"></i>{{ c.nombre }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                  @case ('bordado') {
+                    <div class="taller">
+                      <div class="bastidor" [class.cose]="cosiendo()">
+                        <svg viewBox="0 0 240 240">
+                          <defs>
+                            <pattern id="demo-hilo" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+                              <rect width="3" height="3" fill="#7fd3f0" />
+                              <path d="M0 0H3" stroke="#d9f5ff" stroke-width="1.5" />
+                            </pattern>
+                            <pattern id="demo-hilo-claro" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+                              <rect width="3" height="3" fill="#e4dccb" />
+                              <path d="M0 0H3" stroke="#fffdf6" stroke-width="1.6" />
+                            </pattern>
+                            <mask id="demo-puntadas" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+                              <path class="puntadas" pathLength="1" [attr.d]="puntadas" />
+                            </mask>
+                          </defs>
+                          <g class="guia">
+                            <path d="M120 26L130 72L152 58L138 80L184 90L138 100L152 122L130 108L120 154L110 108L88 122L102 100L56 90L102 80L88 58L110 72Z" />
+                            <text x="120" y="200">TU LOGO</text>
+                          </g>
+                          <g mask="url(#demo-puntadas)" class="bordado">
+                            <path fill="url(#demo-hilo)" d="M120 26L130 72L152 58L138 80L184 90L138 100L152 122L130 108L120 154L110 108L88 122L102 100L56 90L102 80L88 58L110 72Z" />
+                            <text x="120" y="200" fill="url(#demo-hilo-claro)">TU LOGO</text>
+                          </g>
+                          <g class="aguja" [style.offset-path]="'path(&quot;' + puntadas + '&quot;)'">
+                            <g class="vaiven">
+                              <path class="hebra" d="M0 -44C14 -62 34 -52 46 -78" />
+                              <path class="metal" d="M0 0L-2.6 -9L-2.2 -50Q0 -56 2.2 -50L2.6 -9Z" />
+                              <path class="ojo" d="M0 -48V-43" />
+                            </g>
+                          </g>
+                        </svg>
+                      </div>
+                      <div class="sello" [class.puesto]="incluido()">
+                        <span class="palomita"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                        <span><b>1 bordado</b><small>incluido en cada pieza</small></span>
+                      </div>
+                    </div>
+                  }
+                  @case ('talla') {
+                    @let m = modelosTalla[i];
+                    <div class="ficha">
+                      <div class="arco probador" [style.--tono]="m.prenda.originales?.[0]">
+                        <img [src]="m.prenda.recorte" alt="" [style.transform]="'scale(' + ancho(i) + ')'" />
+                        <span class="cinta"><i [style.transform]="'scaleX(' + ancho(i) + ')'"></i></span>
+                      </div>
+                      <div class="lado">
+                        <span class="leyenda">{{ m.genero }} <em>Talla</em></span>
+                        @for (t of [m.tallas[medidas()[i]]]; track t) {
+                          <b class="grande">{{ t }}</b>
+                        }
+                        <div class="tallas">
+                          @for (t of m.tallas; track t; let n = $index) {
+                            <span [class]="'m' + n" [class.activo]="medidas()[i] === n">{{ t }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                  @case ('piezas') {
+                    <div class="pedido">
+                      <span class="leyenda">Talla <em>{{ talla() || 'elige una' }}</em></span>
+                      <div class="tallas">
+                        @for (t of tallas; track t) {
+                          <span [class]="'t' + t" [class.activo]="talla() === t">{{ t }}</span>
+                        }
+                      </div>
+                      <div class="linea-piezas">
+                        <span class="leyenda">Piezas del pedido</span>
+                        <span class="contador"><i>−</i><b>{{ piezas() }}</b><i class="mas">+</i></span>
+                      </div>
+                      <div class="filas">
+                        <span class="r-azul"><i [style.background]="hexes[0]"></i>Azul <b>{{ reparto().azul }}</b></span>
+                        <span class="r-verde"><i [style.background]="hexes[1]"></i>Verde <b>{{ reparto().verde }}</b></span>
+                      </div>
+                      <div class="medidor">
+                        <i [style.background]="hexes[0]" [class.lleno]="reparto().azul"></i>
+                        <i [style.background]="hexes[1]" [class.lleno]="reparto().verde"></i>
+                      </div>
+                      <small class="cuenta" [class.completa]="reparto().verde">{{ reparto().azul + reparto().verde }} de {{ piezas() }} piezas repartidas</small>
+                    </div>
+                  }
+                  @case ('datos') {
+                    <div class="formulario">
+                      @for (d of datos; track d.etiqueta; let c = $index) {
+                        <span class="etiqueta">{{ d.etiqueta }}</span>
+                        <span [class]="'campo d' + c" [class.activo]="escrito()[c].activo">{{ escrito()[c].texto }}<i class="caret"></i></span>
+                      }
+                    </div>
+                  }
+                  @case ('envio') {
+                    <div class="envio" [attr.data-fase]="envio()">
+                      <div class="resumen">
+                        <div class="arco muestra" [style.--tono]="hexes[1]">
+                          <app-prenda-recortada [src]="prenda.recorte!" [color]="hexes[1]" [capas]="prenda.capas ?? []" />
+                        </div>
+                        <div>
+                          <b class="nombre">{{ prenda.nombre }}</b>
+                          <p><span>Talla</span>36</p>
+                          <p><span>Piezas</span>8 azul · 4 verde</p>
+                          <p><span>Bordado</span>1 incluido</p>
+                          <span class="b-cotizar">Cotizar</span>
+                        </div>
+                      </div>
+                      <div class="aviso-demo">
+                        <b>Antes de cotizar</b>
+                        <p>Enviaremos tu solicitud con tu nombre, correo y dirección.</p>
+                        <span class="b-acepto">Acepto y cotizar</span>
+                      </div>
+                      <div class="sobre">
+                        <svg viewBox="0 0 160 110">
+                          <rect class="papel" x="4" y="4" width="152" height="102" rx="8" />
+                          <path class="solapa" d="M6 8L80 64L154 8" />
+                          <circle class="lacre" cx="80" cy="62" r="13" />
+                          <path class="cruz" d="M75 57l10 10M85 57l-10 10" />
+                        </svg>
+                      </div>
+                      <div class="listo">
+                        <span class="palomita"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                        <b>Listo, Laura.</b>
+                        <p>Tu solicitud está en camino.</p>
+                        <small>Folio de ejemplo · COT-0000</small>
+                        @for (n of confeti; track n) {
+                          <i class="confeti" [style.--n]="n"></i>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+              <div class="cursor">
+                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2.5L20 12.2L12.6 13.8L9 20.8Z" /></svg>
+                <span class="onda"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+  <span class="detenido" [class.visible]="pausa() && !terminado()" aria-hidden="true">En pausa</span>
+</div>

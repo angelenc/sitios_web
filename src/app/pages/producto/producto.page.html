@@ -6,9 +6,12 @@
   </nav>
 
   <div class="detalle">
-    <section class="galeria" aria-label="Imagen del producto">
-      <div class="escena" (pointermove)="inclinar($event)" (pointerleave)="reiniciarInclinacion($event)">
+    <section class="galeria" aria-label="Imagen del producto" tabindex="0">
+      <div class="escena" appLuzEstudio [style.--tono]="tonoDeFondo(p, colorActivo(p.slug)?.hex)">
+        <app-escenario />
         @if (p.recorte; as recorte) {
+          <span class="prenda" [class.gorra]="p.categoria === 'Gorras'">
+          <span class="shirt-shadow" aria-hidden="true"></span>
           <app-prenda-recortada
             [src]="recorte"
             [alt]="p.nombre"
@@ -17,6 +20,7 @@
             [variantes]="hexes()"
             [style.view-transition-name]="'prenda-' + p.slug"
           />
+          </span>
         }
         <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
 
@@ -42,7 +46,7 @@
     </section>
 
     <section class="info">
-      <p class="marca">Uni + · {{ p.categoria }} · {{ p.genero }}</p>
+      <p class="marca">Uni + · {{ p.categoria }} · Unisex</p>
       <h1 class="titulo">{{ p.nombre }}</h1>
       <p class="material">{{ p.material }}</p>
 
@@ -104,19 +108,10 @@
       <form class="formulario" [formGroup]="form" (ngSubmit)="solicitar()" novalidate>
         <fieldset class="grupo">
           <legend>Talla <span class="valor">{{ form.controls.talla.value || 'elige una' }}</span></legend>
-          @if (numericas(p).length) {
-            <div class="tallas" role="radiogroup" aria-label="Talla de hombre">
-              @for (t of numericas(p); track t) {
-                <label class="talla">
-                  <input type="radio" formControlName="talla" [value]="t" />
-                  <span>{{ t }}</span>
-                </label>
-              }
-            </div>
-          }
-          @if (letras(p).length) {
-            <div class="tallas" role="radiogroup" aria-label="Talla de mujer">
-              @for (t of letras(p); track t) {
+          <app-guia-tallas [tallas]="p.tallas" />
+          @for (g of [{ quien: 'hombre', tallas: deHombre(p.tallas) }, { quien: 'mujer', tallas: deMujer(p.tallas) }]; track g.quien) {
+            <div class="tallas" role="radiogroup" [attr.aria-label]="'Talla de ' + g.quien">
+              @for (t of g.tallas; track t) {
                 <label class="talla">
                   <input type="radio" formControlName="talla" [value]="t" />
                   <span>{{ t }}</span>
@@ -160,7 +155,9 @@
                 <span class="contador" aria-live="polite">{{ contador(f.nombre) }}</span>
                 <div class="paso mini" role="group" [attr.aria-label]="'Piezas ' + f.etiqueta.toLowerCase()">
                   <button type="button" [attr.aria-label]="'Quitar una pieza ' + f.etiqueta.toLowerCase()" [disabled]="reparto.piezasDe(f.nombre) <= 0" (click)="reparto.mover(f.nombre, -1)">−</button>
-                  <span class="cuenta">{{ reparto.piezasDe(f.nombre) }}</span>
+                  @for (n of [reparto.piezasDe(f.nombre)]; track n) {
+                    <span class="cuenta">{{ n }}</span>
+                  }
                   <button type="button" [attr.aria-label]="'Agregar una pieza ' + f.etiqueta.toLowerCase()" [disabled]="!reparto.puedeAgregar(f.nombre)" (click)="reparto.mover(f.nombre, 1)">+</button>
                 </div>
               </li>
@@ -188,7 +185,10 @@
         <div class="compra">
           <p class="total">
             @if (precio(); as pr) {
-              Total estimado <strong>{{ pr.final * cantidad() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong>
+              Total estimado 
+              @for (t of [pr.final * cantidad()]; track t) {
+                <strong>{{ t | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong>
+              }
             } @else {
               Total por cotizar
             }
@@ -207,6 +207,7 @@
 
       @if (confirmada(); as c) {
         <div #confirmacion class="confirmacion" role="status">
+          <app-palomita />
           <p class="kicker">Cotización {{ c.id }}</p>
           <h2>Listo, {{ c.cliente.nombre }}. Tu solicitud está en camino.</h2>
           <p>{{ c.producto }} · talla {{ c.talla }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}</p>
@@ -236,9 +237,9 @@
           <dt>Tipo</dt>
           <dd>{{ tipo[p.corte] }}</dd>
           <dt>Corte</dt>
-          <dd>{{ p.genero }}</dd>
+          <dd>Unisex</dd>
           <dt>Tallas</dt>
-          <dd>{{ p.genero === 'Hombre' ? '28 a 48' : p.genero === 'Mujer' ? 'XCH a XXXG' : '28 a 48 y XCH a XXXG' }}</dd>
+          <dd>Hombre 28 a 48 · Mujer XCH a XXXG</dd>
           <dt>Bordado</dt>
           <dd>1 incluido</dd>
         </dl>
@@ -248,7 +249,7 @@
 
   <section class="otros" aria-labelledby="otros-titulo">
     <div class="otros-cabecera">
-      <h2 id="otros-titulo">Otros modelos de {{ p.categoria === 'Polos' ? p.genero.toLowerCase() : p.categoria.toLowerCase() }}</h2>
+      <h2 id="otros-titulo">Otros modelos de {{ p.categoria.toLowerCase() }}</h2>
       <a routerLink="/" fragment="modelos">Ver todo el catálogo →</a>
     </div>
     <ul>
@@ -283,6 +284,20 @@
         <button type="button" class="boton principal" (click)="confirmar(p)">Acepto y cotizar</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog #exito class="aviso exito" aria-labelledby="exito-titulo" (close)="verConfirmacion()">
+    @if (confirmada(); as c) {
+      <div class="aviso-cuerpo">
+        <app-palomita [tamano]="112" />
+        <h2 id="exito-titulo">{{ c.correoEnviado ? 'Tu cotización ha sido exitosa' : 'Tu cotización quedó guardada' }}</h2>
+        <p>
+          <strong>{{ c.id }}</strong> · {{ c.producto }} · talla {{ c.talla }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}
+        </p>
+        <p class="nota">{{ c.correoEnviado ? 'Ya la tiene nuestro equipo, que la revisará contigo.' : 'No pudimos enviar el correo. Anota tu folio para darle seguimiento.' }}</p>
+        <button type="button" class="boton principal" autofocus (click)="exito.close()">Entendido</button>
+      </div>
+    }
   </dialog>
 } @else {
   <p class="vacio">No encontramos esa prenda. <a routerLink="/">Volver al catálogo</a></p>

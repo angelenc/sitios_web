@@ -6,7 +6,7 @@
 
 @switch (paso()) {
   @case ('correo') {
-    <form class="tarjeta-form acceso" [formGroup]="formCorreo" (ngSubmit)="pedirCodigo()" novalidate>
+    <form class="tarjeta-form acceso reveal" [formGroup]="formCorreo" (ngSubmit)="pedirCodigo()" novalidate>
       <h2>Tu correo</h2>
       <label class="campo">
         <span>Correo con el que cotizaste</span>
@@ -19,7 +19,7 @@
     </form>
   }
   @case ('codigo') {
-    <form class="tarjeta-form acceso" [formGroup]="formCodigo" (ngSubmit)="ver()" novalidate>
+    <form class="tarjeta-form acceso reveal" [formGroup]="formCodigo" (ngSubmit)="ver()" novalidate>
       <h2>Escribe tu código</h2>
       <p class="nota">
         Si ese correo tiene cotizaciones, enviamos un código de 6 dígitos (vale 10 minutos).
@@ -39,13 +39,14 @@
     </form>
   }
   @case ('lista') {
+    <section class="historial">
     <div class="encabezado-lista">
       <h2>Hola, {{ nombre() }}</h2>
       <button type="button" class="boton secundario" (click)="salir()">Salir</button>
     </div>
     <p class="conteo">{{ cotizaciones().length }} {{ cotizaciones().length === 1 ? 'solicitud' : 'solicitudes' }}</p>
     @for (c of cotizaciones(); track c.id) {
-      <article class="cliente">
+      <article class="cliente" [style.animation-delay.ms]="$index < 8 ? $index * 40 : 0">
         <div>
           <h3>{{ numero(c) }} · {{ c.producto }}</h3>
           <p class="correo">Talla {{ c.talla }} · {{ detalleLineas(c.lineas) }} ({{ c.piezas }} {{ c.piezas === 1 ? 'pieza' : 'piezas' }})</p>
@@ -54,7 +55,17 @@
         <span class="pedidos">{{ c.total === null ? 'Por cotizar' : (c.total | currency: 'MXN' : 'symbol-narrow') }}</span>
       </article>
     } @empty {
-      <p class="vacio">Aún no tienes solicitudes.</p>
+      <p class="aqui">Aquí aparecerán todas las cotizaciones que hiciste.</p>
     }
+    </section>
   }
+}
+
+@if (paso() !== 'lista') {
+  <!-- La lista real solo se pide después del código: sin él, cualquiera vería las cotizaciones de otro -->
+  <section class="historial" aria-labelledby="historial-titulo">
+    <h2 id="historial-titulo">Tus cotizaciones y pedidos</h2>
+    <p class="aqui">Aquí aparecerán todas las cotizaciones que hiciste.</p>
+    <div class="espera" aria-hidden="true"><span class="renglon"></span><span class="renglon"></span><span class="renglon"></span></div>
+  </section>
 }

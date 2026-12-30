@@ -13,6 +13,42 @@
   }
 }
 
+/* Barra de espera al cambiar de página: solo se ve si la navegación pasa de 150 ms */
+.barra-carga {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 3px;
+  background: var(--pavo);
+  transform-origin: left;
+  opacity: 0;
+  animation: avanzar 6s var(--ease-salida) 150ms forwards;
+}
+@keyframes avanzar {
+  from {
+    opacity: 1;
+    transform: scaleX(0.08);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.9);
+  }
+}
+/* Con «reducir movimiento» queda quieta, sin perder la espera de 150 ms que la regla global anula */
+@media (prefers-reduced-motion: reduce) {
+  .barra-carga {
+    transform: none;
+    animation-name: ver !important;
+    animation-duration: 1ms !important;
+    animation-delay: 150ms !important;
+  }
+}
+@keyframes ver {
+  to {
+    opacity: 1;
+  }
+}
+
 .cabecera {
   position: sticky;
   top: 0;
@@ -58,14 +94,38 @@
 }
 
 .cabecera nav {
-  display: flex;
-  gap: 0.4rem;
+  --hueco: 0.4rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--hueco);
   padding: 0.3rem;
   border-radius: 999px;
   background: var(--papel-2);
+
+  /* La pastilla se desliza de una sección a otra; en la ficha y el carrito no hay sección activa y se desvanece */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.3rem auto 0.3rem 0.3rem;
+    width: calc((100% - 0.6rem - var(--hueco)) / 2);
+    border-radius: 999px;
+    background: var(--pavo-profundo);
+    opacity: 0;
+    transition:
+      transform 0.3s var(--ease-salida),
+      opacity 0.2s ease;
+  }
+  &:has(.activo)::before {
+    opacity: 1;
+  }
+  &:has(a:last-child.activo)::before {
+    transform: translateX(calc(100% + var(--hueco)));
+  }
 }
 .cabecera nav a {
   position: relative;
+  text-align: center;
   padding: 0.55rem 1.1rem;
   border-radius: 999px;
   font-size: var(--t-s);
@@ -82,7 +142,7 @@
     }
   }
   &.activo {
-    background: var(--pavo-profundo);
+    translate: none; /* su pastilla no se levanta con él */
     color: var(--papel);
   }
 }
@@ -136,6 +196,13 @@
   background: var(--acento);
   color: var(--acento-ink);
   font: 600 var(--t-xs)/1 var(--sans);
+  /* Espera a que termine el cambio de página para que se vea */
+  animation: insignia 0.4s var(--ease-salida) 0.35s;
+}
+@keyframes insignia {
+  35% {
+    transform: scale(1.45);
+  }
 }
 .cotizar,
 .pedido {
@@ -197,6 +264,7 @@
   color: var(--tinta);
   text-decoration: none;
   background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  transition: background-size 0.25s var(--ease-salida);
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
@@ -205,6 +273,7 @@
   }
 }
 .pie-legal {
+  max-width: none; /* los párrafos miden 65ch: la línea legal ocupa todo el pie */
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
@@ -214,6 +283,11 @@
   border-top: 1px solid var(--linea);
   font-size: var(--t-xs);
   color: var(--tinta-3);
+
+  a {
+    color: var(--tinta-2);
+    text-underline-offset: 3px;
+  }
 }
 
 /* El catálogo sube y se aclara mientras las cortinas de la bienvenida se abren */

@@ -1,6 +1,6 @@
 <section class="hero">
   <div class="hero-texto">
-    <p class="kicker reveal" style="--i: 0">Catálogo Uni + 2024 · Playeras polo</p>
+    <p class="kicker reveal" style="--i: 0">Catálogo Uni + 2027 · Playeras polo</p>
     <h1 class="titular">
       <app-escribir [texto]="titular" [velocidad]="42" [retraso]="350" />
     </h1>
@@ -12,9 +12,9 @@
       <a class="boton secundario" routerLink="/" fragment="como-cotizar">Cómo cotizar</a>
     </div>
     <ul class="garantias reveal" style="--i: 4">
-      <li>1 bordado incluido</li>
-      <li>Hombre 28–48 · Mujer XCH–XXXG</li>
-      <li>Copia de tu cotización por correo</li>
+      <li style="--retraso: 0s"><app-palomita [tamano]="18" [repetir]="true" />1 bordado incluido</li>
+      <li style="--retraso: 0.4s"><app-palomita [tamano]="18" [repetir]="true" />Hombre 28–48 · Mujer XCH–XXXG</li>
+      <li style="--retraso: 0.8s"><app-palomita [tamano]="18" [repetir]="true" />Copia de tu cotización por correo</li>
     </ul>
 
   </div>
@@ -93,22 +93,25 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path pathLength="1" d="M8 6 L3 9 L5 13 L7 12 L7 21 L17 21 L17 12 L19 13 L21 9 L16 6 Q12 9 8 6 Z" />
       </svg>
-      <h3>Elige modelo y color</h3>
+      <h3><button type="button" aria-haspopup="dialog" (click)="abrirPaso('modelo', $event)">Elige modelo y color</button></h3>
       <p>Mira la prenda y sus colores disponibles.</p>
+      <span class="ver" aria-hidden="true">Ver cómo</span>
     </li>
     <li style="--i: 1">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path pathLength="1" d="M3 17 L17 3 L21 7 L7 21 Z M7 13 L9 15 M10 10 L12 12 M13 7 L15 9" />
       </svg>
-      <h3>Elige tu talla</h3>
+      <h3><button type="button" aria-haspopup="dialog" (click)="abrirPaso('talla', $event)">Elige tu talla</button></h3>
       <p>Numérica de la 28 a la 48, o por letra de XCH a XXXG.</p>
+      <span class="ver" aria-hidden="true">Ver cómo</span>
     </li>
     <li style="--i: 2">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path pathLength="1" d="M3 6 H21 V18 H3 Z M3 6 L12 13 L21 6" />
       </svg>
-      <h3>Cotiza en un clic</h3>
+      <h3><button type="button" aria-haspopup="dialog" (click)="abrirPaso('cotiza', $event)">Cotiza en un clic</button></h3>
       <p>Te llega una copia de tu cotización y el equipo la revisa.</p>
+      <span class="ver" aria-hidden="true">Ver cómo</span>
     </li>
   </ol>
 </section>
@@ -124,7 +127,7 @@
   </div>
 </div>
 
-<section class="resultados" id="modelos" aria-live="polite" [class.cargado]="cargado()">
+<section class="resultados" id="modelos" aria-live="polite" [class.cargado]="cargado()" [class.quieta]="ventana()">
   <div class="cabecera-resultados">
     <p class="etiqueta-seccion">03 — Modelos</p>
     <p class="conteo">
@@ -168,44 +171,51 @@
       </header>
     <div class="rejilla">
       @for (p of g.prendas; track p.slug; let i = $index) {
-        <article class="tarjeta" [style.--i]="i">
+        <article class="tarjeta" [style.--i]="i" (pointerenter)="precargar(p)" (focusin)="precargar(p)">
           <a
             class="vista"
+            appLuzEstudio
+            [class.gorra]="p.categoria === 'Gorras'"
+            [style.--tono]="tonoDeFondo(p, colorActivo(p.slug)?.hex)"
             [routerLink]="['/producto', p.slug]"
-            (pointermove)="foco($event)"
             (pointerdown)="transicion.set(p.slug)"
             (keydown.enter)="transicion.set(p.slug)"
           >
-            @if (p.recorte; as recorte) {
-              <app-prenda-recortada
-                class="foto"
-                [src]="recorte"
-                [alt]="p.nombre"
-                [perezoso]="true"
-                [color]="colorActivo(p.slug)?.hex ?? null"
-            [capas]="p.capas ?? []"
-                [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
-              />
-            } @else {
-              <img
-                class="foto"
-                [src]="p.foto"
-                [alt]="p.nombre"
-                loading="lazy"
-                [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
-              />
-            }
+            <span class="nicho" aria-hidden="true"><app-escenario /></span>
+            <span class="shirt-float">
+              @if (p.recorte; as recorte) {
+                <app-prenda-recortada
+                  class="foto"
+                  [src]="recorte"
+                  [alt]="p.nombre"
+                  [perezoso]="true"
+                  [color]="colorActivo(p.slug)?.hex ?? null"
+                  [capas]="p.capas ?? []"
+                  [variantes]="precargadas().get(p.slug) ?? sinVariantes"
+                  [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
+                />
+              } @else {
+                <img
+                  class="foto"
+                  [src]="p.foto"
+                  [alt]="p.nombre"
+                  loading="lazy"
+                  [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
+                />
+              }
+            </span>
             @if (p.etiqueta) {
               <span class="etiqueta">{{ p.etiqueta }}</span>
             }
-            <span class="genero" [class.mujer]="p.genero === 'Mujer'">{{ p.genero }}</span>
-            <span class="sombra-suelo" aria-hidden="true"></span>
+            <span class="genero">Unisex</span>
+            <span class="sombra-suelo shirt-shadow" aria-hidden="true"></span>
           </a>
 
           <div class="info">
-            <p class="ficha">N.º {{ (i + 1).toString().padStart(2, '0') }} · {{ p.categoria === 'Polos' ? 'Polo de ' + p.genero.toLowerCase() : p.categoria }}</p>
+            <p class="ficha">N.º {{ (i + 1).toString().padStart(2, '0') }} · {{ p.categoria === 'Polos' ? 'Playera polo' : p.categoria }}</p>
             <h3>{{ p.nombre }}</h3>
             <p class="material">{{ p.material }}</p>
+            <app-guia-tallas [tallas]="p.tallas" />
 
             <div class="colores" role="group" [attr.aria-label]="'Colores de ' + p.nombre">
               @if (p.recorte) {
@@ -253,18 +263,11 @@
   }
 </section>
 
-<section class="faq" id="preguntas" aria-labelledby="faq-titulo">
-  <div class="faq-intro">
-    <p class="etiqueta-seccion">04 — Preguntas frecuentes</p>
-    <h2 id="faq-titulo" class="pasos-titulo">Lo que todos preguntan.</h2>
-    <p class="nota">Cada cotización llega también al equipo de servicio, que la revisa contigo.</p>
-  </div>
-  <div class="faq-lista">
-    @for (f of preguntas; track f.p) {
-      <details>
-        <summary>{{ f.p }}</summary>
-        <p>{{ f.r }}</p>
-      </details>
-    }
-  </div>
-</section>
+<app-preguntas />
+
+<!-- no se crea ni se descarga hasta el primer clic en un paso -->
+@if (ventana(); as v) {
+  @defer (on immediate) {
+    <app-ventana-categoria [inicial]="v.paso" [origen]="v.origen" (cerrada)="cerrarPaso()" />
+  }
+}

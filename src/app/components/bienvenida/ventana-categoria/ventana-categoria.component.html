@@ -1,0 +1,67 @@
+<dialog
+  #dialogo
+  aria-labelledby="ventana-titulo"
+  [class.cerrando]="cerrando()"
+  (cancel)="escape($event)"
+  (close)="cerrada.emit()"
+  (pointerdown)="abajo($event)"
+  (click)="clic($event)"
+>
+  <div class="hoja">
+    <header>
+      <h2 id="ventana-titulo">{{ titulo() }}</h2>
+      <button type="button" class="cerrar" aria-label="Cerrar" autofocus (click)="cerrar()"><span aria-hidden="true">×</span></button>
+    </header>
+    <div class="cuerpo" id="ventana-panel" role="tabpanel" [attr.aria-labelledby]="'pestana-' + actual()">
+      <div #vista class="vista" [class.entera]="!['modelos', 'telas', 'tallas'].includes(actual())">
+        @switch (actual()) {
+          @case ('modelos') {
+            <app-modelos-categoria (ficha)="salir.emit({ ruta: $event })" />
+          }
+          @case ('telas') {
+            <app-telas-categoria />
+          }
+          @case ('tallas') {
+            <app-tallas-categoria />
+          }
+          @case ('bordado') {
+            <app-demo-cotizacion (empezar)="salir.emit({ fragmento: 'modelos' })" />
+          }
+          @case ('modelo') {
+            <app-demo-cotizacion capitulo="modelo" />
+          }
+          @case ('talla') {
+            <app-demo-cotizacion capitulo="talla" />
+          }
+          @case ('cotiza') {
+            <app-demo-cotizacion capitulo="cotiza" />
+          }
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="pestanas" role="tablist" aria-label="Categorías" (keydown)="tecla($event)">
+    @for (p of pestanas(); track p.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'pestana-' + p.id"
+        aria-controls="ventana-panel"
+        [attr.aria-selected]="actual() === p.id"
+        [attr.aria-label]="p.titulo"
+        [tabindex]="actual() === p.id ? 0 : -1"
+        (click)="elegir(p.id)"
+      >
+        <span class="broche" aria-hidden="true">
+          <svg viewBox="0 0 32 32">
+            <path class="agujeros" d="M12 12h0M20 12h0M12 20h0M20 20h0" />
+            <path class="puntada" d="M12 12l8 8M20 12l-8 8" />
+          </svg>
+        </span>
+        <span class="largo" aria-hidden="true">{{ p.titulo }}</span>
+        <span class="corto" aria-hidden="true">{{ p.corto }}</span>
+      </button>
+    }
+  </div>
+</dialog>

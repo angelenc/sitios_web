@@ -3,8 +3,12 @@ import { Component, ElementRef, computed, effect, inject, input, signal, viewChi
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CamposClienteComponent } from '../../components/campos-cliente/campos-cliente.component';
+import { GuiaTallasComponent } from '../../components/guia-tallas/guia-tallas.component';
+import { PalomitaComponent } from '../../components/motion/palomita.component';
 import { TercioInferiorComponent } from '../../components/motion/tercio-inferior.component';
 import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
+import { EscenarioComponent } from '../../components/escenario/escenario.component';
+import { LuzEstudioDirective } from '../../directives/luz-estudio.directive';
 import { ImantarDirective } from '../../directives/imantar.directive';
 import { Cotizacion } from '../../models/pedido.model';
 import { ColorProducto, Producto, TIPO_CORTE } from '../../models/producto.model';
@@ -13,8 +17,9 @@ import { CarritoService } from '../../services/carrito.service';
 import { CatalogoService } from '../../services/catalogo.service';
 import { ClientesService } from '../../services/clientes.service';
 import { CORREO_PRUEBA, mensajeDeError } from '../../utils/api';
-import { COLOR_ORIGINAL, detalleLineas, muestraOriginal, piezasDeColor } from '../../utils/colores';
+import { COLOR_ORIGINAL, detalleLineas, muestraOriginal, piezasDeColor, tonoDeFondo } from '../../utils/colores';
 import { reducirMovimiento } from '../../utils/movimiento';
+import { deHombre, deMujer } from '../../utils/tallas';
 import { muestraP3 } from '../../utils/p3';
 import { Reparto } from '../../utils/reparto';
 import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
@@ -31,7 +36,7 @@ interface FilaColor {
 
 @Component({
   selector: 'app-producto',
-  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective, CamposClienteComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective, CamposClienteComponent, PalomitaComponent, EscenarioComponent, LuzEstudioDirective, GuiaTallasComponent],
   templateUrl: './producto.page.html',
   styleUrl: './producto.page.scss',
 })
@@ -45,24 +50,28 @@ export class ProductoPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly notificacion = inject(AvisoService);
   private readonly aviso = viewChild<ElementRef<HTMLDialogElement>>('aviso');
+  private readonly exito = viewChild<ElementRef<HTMLDialogElement>>('exito');
   private readonly confirmacion = viewChild<ElementRef<HTMLElement>>('confirmacion');
 
   protected readonly destino = CORREO_PRUEBA;
   protected readonly tipo = TIPO_CORTE;
   protected readonly detalleLineas = detalleLineas;
   protected readonly muestraOriginal = muestraOriginal;
+  protected readonly tonoDeFondo = tonoDeFondo;
   protected readonly muestraP3 = muestraP3;
+  protected readonly deHombre = deHombre;
+  protected readonly deMujer = deMujer;
 
   // Prenda y precio
   protected readonly producto = computed(() => this.catalogo.porSlug(this.slug()));
   protected readonly precio = computed(() => this.catalogo.precioDe(this.slug()));
   /** Colores de la prenda, para precargar todas sus variantes. */
   protected readonly hexes = computed(() => this.producto()?.colores.map((c) => c.hex) ?? []);
-  /** Cuatro modelos más del mismo corte, empezando por los que siguen a este en el catálogo. */
+  /** Cuatro modelos más de la misma categoría, empezando por los que siguen a este en el catálogo. */
   protected readonly otros = computed(() => {
     const p = this.producto();
     if (!p) return [];
-    const mismos = this.catalogo.productos.filter((o) => o.categoria === p.categoria && o.genero === p.genero);
+    const mismos = this.catalogo.productos.filter((o) => o.categoria === p.categoria);
     const i = mismos.indexOf(p);
     return [...mismos.slice(i + 1), ...mismos.slice(0, i)].slice(0, 4);
   });
@@ -149,15 +158,6 @@ export class ProductoPage {
     return `Asignadas ${asignadas()} de ${this.cantidad()} · ${f === 1 ? 'falta 1' : 'faltan ' + f} por asignar`;
   }
 
-  /** Tallas numéricas (28–48) y por letra (CH, M, G…) en filas separadas. */
-  protected numericas(p: Producto): string[] {
-    return p.tallas.filter((t) => /^\d+$/.test(t));
-  }
-
-  protected letras(p: Producto): string[] {
-    return p.tallas.filter((t) => !/^\d+$/.test(t));
-  }
-
   protected error(control: AbstractControl): boolean {
     return control.invalid && this.intentado();
   }
@@ -205,29 +205,13 @@ export class ProductoPage {
     void this.router.navigateByUrl('/carrito');
   }
 
-  private cuadroInclinacion = 0;
-
-  /** Inclina la imagen principal hacia el cursor y ubica el foco de luz, una vez por fotograma. */
-  protected inclinar(evento: PointerEvent): void {
-    const el = evento.currentTarget as HTMLElement;
-    const { clientX, clientY } = evento;
-    cancelAnimationFrame(this.cuadroInclinacion);
-    this.cuadroInclinacion = requestAnimationFrame(() => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--rx', ((clientX - r.left) / r.width - 0.5).toFixed(3));
-      el.style.setProperty('--ry', ((clientY - r.top) / r.height - 0.5).toFixed(3));
-    });
-  }
-
-  protected reiniciarInclinacion(evento: PointerEvent): void {
-    cancelAnimationFrame(this.cuadroInclinacion);
-    const el = evento.currentTarget as HTMLElement;
-    el.style.setProperty('--rx', '0');
-    el.style.setProperty('--ry', '0');
-  }
-
   protected cerrarAviso(): void {
     this.aviso()?.nativeElement.close();
+  }
+
+  /** Al cerrar la ventana de éxito, el resumen con el folio (debajo del formulario) queda a la vista. */
+  protected verConfirmacion(): void {
+    this.confirmacion()?.nativeElement.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' });
   }
 
   protected async confirmar(p: Producto): Promise<void> {
@@ -244,10 +228,7 @@ export class ProductoPage {
           cliente: datosDeCliente(this.cliente),
       });
       this.confirmada.set(cotizacion);
-      if (cotizacion.correoEnviado) this.notificacion.mostrar('Cotización enviada');
-      else this.notificacion.mostrar('Cotización guardada, pero el correo no se pudo enviar', 'error');
-      // La confirmación está debajo del formulario: se lleva a la vista para que se note
-      setTimeout(() => this.confirmacion()?.nativeElement.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
+      setTimeout(() => this.exito()?.nativeElement.showModal());
     } catch (e) {
       const mensaje = mensajeDeError(e);
       this.errorEnvio.set(mensaje);

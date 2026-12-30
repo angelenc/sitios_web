@@ -23,6 +23,11 @@ export const routes: Routes = [
     title: 'Clientes · Uni +',
   },
   {
+    path: 'privacidad',
+    loadComponent: () => import('./pages/privacidad/privacidad.page').then((m) => m.PrivacidadPage),
+    title: 'Políticas de privacidad · Uni +',
+  },
+  {
     // Panel interno del equipo (pide usuario y clave); no tiene enlace en el menú público.
     path: 'equipo',
     loadComponent: () => import('./pages/clientes/clientes.page').then((m) => m.ClientesPage),

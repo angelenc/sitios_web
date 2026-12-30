@@ -1,0 +1,396 @@
+:host {
+  --neon-luz: 0 240 255;
+  --ciclo: 7s;
+  position: relative;
+  display: block;
+  container-type: inline-size;
+  font-family: var(--grotesca);
+}
+
+/* El hilo: de pie a la izquierda en el celular, tendido a todo lo ancho desde 700 px */
+.hilo,
+.hilo > div,
+.luz,
+.contra {
+  position: absolute;
+  inset: 0;
+}
+.hilo {
+  right: auto;
+  width: 46px;
+  mask-image: linear-gradient(transparent, #000 9% 91%, transparent);
+}
+.tendido {
+  display: none;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.principal {
+  stroke: rgb(var(--cielo-rgb) / 0.85);
+  stroke-width: 2px;
+}
+.hebra {
+  stroke: rgb(var(--cielo-rgb) / 0.45);
+  stroke-width: 1px;
+}
+.hebra + .hebra {
+  stroke-opacity: 0.6;
+}
+.hebras {
+  position: absolute;
+  inset: 0;
+}
+
+/* El destello: tres trazos apilados dan el borde suave sin filtros */
+.halo {
+  stroke: rgb(var(--neon-luz) / 0.2);
+  stroke-width: 11px;
+}
+.resplandor {
+  stroke: rgb(var(--neon-luz) / 0.6);
+  stroke-width: 5px;
+}
+.nucleo {
+  stroke: #eafeff;
+  stroke-width: 2px;
+}
+.luz {
+  display: none;
+  overflow: hidden;
+}
+/* La ventana mide un quinto del recorrido */
+.ventana {
+  position: relative;
+  height: 20%;
+  mask-image: linear-gradient(transparent, #000 50%, transparent);
+}
+.contra {
+  bottom: auto;
+  height: 500%;
+}
+
+ul {
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  --lado: calc(mod(var(--i), 2) * 14px);
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.15rem;
+  padding: 0.75rem 0 0.75rem 3.75rem;
+  color: #e9f4f8;
+}
+b {
+  position: relative;
+  justify-self: start;
+  font-size: var(--t-l);
+  line-height: 1.3;
+  white-space: nowrap;
+  color: #fff;
+}
+/* Brillo del título: copias con sombra fija de las que solo cambia la opacidad (una para el destello y otra para el cursor) */
+b::before,
+b::after {
+  content: attr(data-t) / '';
+  position: absolute;
+  inset: 0;
+  text-shadow:
+    0 0 6px rgb(255 255 255 / 0.5),
+    0 0 16px rgb(var(--neon-luz) / 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+.nota {
+  font-size: var(--t-m);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* Botón de camisa de 32 px centrado sobre la curva: cresta en los impares, valle en los pares */
+.broche {
+  position: absolute;
+  top: calc(50% - 16px);
+  left: calc(var(--lado));
+  width: 32px;
+  height: 32px;
+  isolation: isolate;
+}
+/* el halo del cursor va detrás del botón, igual que el del destello */
+.broche::after {
+  z-index: -1;
+}
+.broche::before,
+.broche::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--neon-luz) / 0.95) 45%, rgb(var(--neon-luz) / 0.35) 65%, transparent);
+  opacity: 0;
+}
+li button {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  /* invisible: no se levanta ni se encoge como los demás botones */
+  translate: none !important;
+  scale: none !important;
+}
+li button:focus-visible {
+  outline: 2px solid var(--papel);
+  outline-offset: -2px;
+  resize: none;
+}
+/* pista de que se abre: una flecha junto al botón de camisa */
+.pista {
+  position: absolute;
+  top: -6px;
+  right: -15px;
+  z-index: 1;
+  font: 600 14px / 1 var(--grotesca);
+  color: rgb(var(--neon-luz));
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-salida);
+}
+li:has(button:focus-visible) .pista,
+li:has(button:focus-visible) .broche::after {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  li:hover .pista {
+    opacity: 1;
+  }
+}
+.disco {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff, var(--papel) 45%, #d3cabb);
+  box-shadow:
+    inset 0 -2px 3px rgb(var(--pavo-rgb) / 0.35),
+    inset 0 1px 1px #fff,
+    0 4px 9px -2px rgb(0 0 0 / 0.5);
+}
+.disco svg {
+  transition: transform 0.45s var(--ease-salida);
+}
+.aro {
+  fill: none;
+  stroke: rgb(var(--pavo-rgb) / 0.3);
+  stroke-width: 1.5px;
+}
+.agujeros {
+  stroke: var(--tinta-cielo);
+  stroke-width: 4px;
+}
+.puntada {
+  stroke: var(--pavo);
+  stroke-width: 1.8px;
+}
+.agujeros,
+.puntada {
+  vector-effect: none;
+}
+
+@media (min-width: 700px) {
+  .hilo {
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: 46px;
+    mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+  }
+  .tendido {
+    display: block;
+  }
+  .de-pie {
+    display: none;
+  }
+  .ventana {
+    width: 20%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  }
+  .contra {
+    right: auto;
+    bottom: 0;
+    width: 500%;
+    height: auto;
+  }
+  ul {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  li {
+    align-content: start;
+    justify-items: center;
+    padding: calc(34px + var(--lado)) 0.4rem 0;
+    text-align: center;
+  }
+  b {
+    justify-self: center;
+    /* se encoge solo cuando la columna no alcanza para una línea */
+    font-size: clamp(17px, 2.8cqi, var(--t-l));
+  }
+  .nota {
+    font-size: clamp(14px, 2cqi, var(--t-m));
+  }
+  .broche {
+    top: var(--lado);
+    left: calc(50% - 16px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  b::before,
+  .broche::after {
+    transition: opacity 0.45s var(--ease-salida);
+  }
+  li:hover b::before,
+  li:hover .broche::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    li:hover .disco svg {
+      transform: rotate(90deg);
+    }
+  }
+  .disco {
+    animation: mece calc(6s + var(--i) * 0.6s) ease-in-out calc(var(--i) * -1.7s) infinite alternate;
+  }
+  /* las hebras respiran: se acercan y se alejan del hilo */
+  .tendido .hebras {
+    animation: respira-y 9s ease-in-out infinite alternate;
+  }
+  .de-pie .hebras {
+    animation: respira-x 9s ease-in-out infinite alternate;
+  }
+  .luz {
+    display: block;
+  }
+  /* Avanza en el 70 % del ciclo y descansa el resto. Ventana y contenido comparten duración y ritmo lineal */
+  .ventana {
+    animation: ventana-y var(--ciclo) linear infinite;
+  }
+  .contra {
+    animation: contra-y var(--ciclo) linear infinite;
+  }
+  /* El centro de la ventana va de -10 % a 110 % en 4,9 s y el botón está en 12,5 % + 25 % por puesto;
+     el encendido alcanza su máximo al 8 % del ciclo (0,56 s), de ahí el descuento */
+  .broche::before,
+  b::after {
+    --paso: calc(4.9s * (var(--i) * 0.25 + 0.225) / 1.2 - 0.56s);
+    animation: enciende var(--ciclo) linear var(--paso) infinite;
+  }
+  @media (min-width: 700px) {
+    .ventana {
+      animation-name: ventana-x;
+    }
+    .contra {
+      animation-name: contra-x;
+    }
+    /* otro nombre: al cruzar los 700 px se reinician a la vez que la luz y no se desfasan */
+    .broche::before,
+    b::after {
+      animation-name: enciende-ancho;
+    }
+  }
+}
+
+@keyframes mece {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes respira-y {
+  to {
+    transform: scaleY(0.45);
+  }
+}
+@keyframes respira-x {
+  to {
+    transform: scaleX(0.45);
+  }
+}
+@keyframes ventana-x {
+  from {
+    transform: translateX(-100%);
+  }
+  70%,
+  to {
+    transform: translateX(500%);
+  }
+}
+@keyframes contra-x {
+  from {
+    transform: translateX(20%);
+  }
+  70%,
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes ventana-y {
+  from {
+    transform: translateY(-100%);
+  }
+  70%,
+  to {
+    transform: translateY(500%);
+  }
+}
+@keyframes contra-y {
+  from {
+    transform: translateY(20%);
+  }
+  70%,
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes enciende {
+  0%,
+  22%,
+  100% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+}
+@keyframes enciende-ancho {
+  0%,
+  22%,
+  100% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+}

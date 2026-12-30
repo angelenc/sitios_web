@@ -1,0 +1,47 @@
+<div class="hilo" aria-hidden="true">
+  @for (t of trazos; track t.clase) {
+    <div [class]="t.clase">
+      <svg [attr.viewBox]="t.caja" preserveAspectRatio="none">
+        <path class="principal" [attr.d]="t.principal" />
+      </svg>
+      <svg class="hebras" [attr.viewBox]="t.caja" preserveAspectRatio="none">
+        @for (h of t.hebras; track $index) {
+          <path class="hebra" [attr.d]="h" />
+        }
+      </svg>
+      <!-- La ventana avanza y su contenido retrocede lo mismo: el trazo brillante queda quieto y solo se mueve el recorte -->
+      <div class="luz">
+        <div class="ventana">
+          <div class="contra">
+            <svg [attr.viewBox]="t.caja" preserveAspectRatio="none">
+              <path class="halo" [attr.d]="t.principal" />
+              <path class="resplandor" [attr.d]="t.principal" />
+              <path class="nucleo" [attr.d]="t.principal" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<ul aria-label="Lo que encontrarás">
+  @for (d of datos(); track $index) {
+    <li [style.--i]="$index">
+      <!-- cubre la zona del dato sin mover nada de lo que se ve -->
+      <button type="button" aria-haspopup="dialog" [attr.aria-label]="'Ver ' + d.titulo" (click)="abrir.emit({ categoria: d.categoria, boton: $any($event.currentTarget) })"></button>
+      <span class="broche" aria-hidden="true">
+        <span class="pista">↗</span>
+        <span class="disco">
+          <svg viewBox="0 0 32 32">
+            <circle class="aro" cx="16" cy="16" r="11.5" />
+            <path class="agujeros" d="M12 12h0M20 12h0M12 20h0M20 20h0" />
+            <path class="puntada" d="M12 12l8 8M20 12l-8 8" />
+          </svg>
+        </span>
+      </span>
+      <b [attr.data-t]="d.titulo">{{ d.titulo }}</b>
+      <span class="nota">{{ d.nota }}</span>
+    </li>
+  }
+</ul>

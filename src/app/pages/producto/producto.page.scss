@@ -18,13 +18,31 @@
   }
 }
 
-/* Galería estilo tienda: miniaturas a la izquierda, imagen grande a la derecha */
-/* Fija solo cuando hay dos columnas: en una sola columna la imagen se quedaba encima del formulario al bajar */
-@media (min-width: 861px) {
-  .galeria {
-    position: sticky;
-    top: 6rem;
+/* Con dos columnas cada lado se desliza por su cuenta, según dónde esté el cursor. Al llegar al final de un lado sigue
+   la página (hacia «Otros modelos»). 10.75rem = cabecera, ruta y un respiro abajo */
+@media (min-width: 861px) and (min-height: 560px) {
+  .detalle {
+    height: calc(100svh - 10.75rem);
+    gap: clamp(1.5rem, 3.5vw, 3.5rem);
   }
+  .galeria,
+  .info {
+    max-height: 100%;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(22 20 17 / 0.28) transparent;
+  }
+  .galeria {
+    border-radius: 24px;
+  }
+  /* sitio para que no se corten los contornos de foco ni la barra tape el texto */
+  .info {
+    padding: 0 0.75rem 1.5rem 0.35rem;
+  }
+}
+.galeria:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
 }
 .escena {
   position: relative;
@@ -32,26 +50,19 @@
   min-height: 420px;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 32%, var(--tarjeta) 0%, var(--losa) 62%, var(--losa-2) 100%);
+  /* abajo va el letrero con el nombre: la prenda y su piso quedan encima, a la vista */
+  --piso: 6.25rem;
+  --prenda-fondo: transparent;
+  padding: 0.75rem 1rem 5.75rem;
+  isolation: isolate;
   overflow: hidden;
+  transition: --tono 0.45s ease;
 }
-/* Sin inclinación 3D: la prenda se queda quieta y una luz suave sigue al cursor */
-.escena::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    420px circle at calc((var(--rx, 0) + 0.5) * 100%) calc((var(--ry, 0) + 0.5) * 100%),
-    rgb(255 255 255 / 0.5),
-    transparent 70%
-  );
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .escena:hover::before {
-    opacity: 1;
+@media (max-width: 520px) {
+  /* en celular el letrero ocupa más renglones */
+  .escena {
+    --piso: 8.25rem;
+    padding-bottom: 8rem;
   }
 }
 /* Pespunte alrededor de la escena: el mismo lenguaje de costura del catálogo */
@@ -59,14 +70,32 @@
   content: '';
   position: absolute;
   inset: 12px;
-  border: 1.5px dashed rgb(22 20 17 / 0.14);
+  border: 1.5px dashed rgb(255 238 218 / 0.42);
   border-radius: 16px;
   pointer-events: none;
 }
-.escena app-prenda-recortada {
+.prenda {
   position: relative;
   z-index: 1;
-  width: min(100%, 520px);
+  display: block;
+  width: min(100%, 430px);
+}
+.escena app-prenda-recortada {
+  position: relative;
+  filter: drop-shadow(0 18px 15px rgb(12 8 10 / 0.5));
+}
+.shirt-shadow {
+  position: absolute;
+  inset: auto 14% 8%;
+  height: 54px;
+}
+/* Las gorras vienen centradas en su foto: se bajan al piso, como en el catálogo */
+.gorra app-prenda-recortada {
+  translate: 0 11%;
+}
+.gorra .shirt-shadow {
+  left: 30%;
+  right: 6%;
 }
 .escena app-tercio-inferior {
   position: absolute;
@@ -194,6 +223,12 @@ legend {
   padding-top: 1rem;
   border-top: 1px solid var(--linea);
 }
+app-guia-tallas {
+  margin-bottom: 1rem;
+}
+.tallas + .tallas {
+  margin-top: 0.75rem;
+}
 .tallas {
   display: flex;
   flex-wrap: wrap;
@@ -240,6 +275,7 @@ legend {
   }
 }
 .talla input:checked + span {
+  animation: toque 0.25s var(--ease-salida);
   background: var(--tinta);
   border-color: var(--tinta);
   color: var(--papel);
@@ -675,6 +711,25 @@ legend {
   flex-wrap: wrap;
   margin-top: 0.5rem;
 }
+/* Ventana de éxito: velo ligero, para que el panel de cotización se siga viendo detrás */
+.exito::backdrop {
+  background: rgb(22 19 15 / 0.32);
+  backdrop-filter: blur(1.5px);
+}
+.exito .aviso-cuerpo {
+  justify-items: center;
+  gap: 0.85rem;
+  padding: clamp(2rem, 5vw, 3rem);
+  text-align: center;
+}
+.exito app-palomita {
+  margin: 0;
+  color: #14875a;
+}
+.exito .boton {
+  margin-top: 0.6rem;
+  min-width: 11rem;
+}
 @keyframes aparecer {
   from {
     opacity: 0;
@@ -687,4 +742,34 @@ legend {
 }
 .agregar {
   margin-top: 0.6rem;
+}
+
+/* La cifra que cambia (piezas de un color, total) entra desde abajo: se nota qué se movió */
+.cuenta,
+.total strong {
+  animation: cifra 0.2s var(--ease-salida);
+}
+@keyframes cifra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes toque {
+  40% {
+    transform: scale(1.08);
+  }
+}
+.confirmacion app-palomita {
+  color: var(--neon);
+}
+/* «Otros modelos» sube conforme se llega a él; sin soporte de animation-timeline se ve fijo */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .otros li {
+      animation: subir linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
 }

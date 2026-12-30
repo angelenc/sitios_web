@@ -1,0 +1,191 @@
+dialog {
+  width: min(1040px, 100vw - 2rem);
+  max-width: none;
+  height: min(88dvh, 680px);
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--tinta);
+  font-family: var(--sans);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+dialog::backdrop {
+  background: rgb(3 24 34 / 0.55);
+  backdrop-filter: blur(6px);
+  animation: velo 0.45s ease both;
+}
+dialog.cerrando::backdrop {
+  animation: velo-fuera 0.28s ease forwards;
+}
+@keyframes velo {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes velo-fuera {
+  to {
+    opacity: 0;
+  }
+}
+
+.hoja {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.7);
+}
+/* pespunte: la firma de la ventana */
+.hoja::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed rgb(var(--pavo-rgb) / 0.3);
+  border-radius: calc(var(--radio) - 6px);
+  pointer-events: none;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem 0.35rem 1.5rem;
+}
+h2 {
+  font-size: var(--t-l);
+}
+.cerrar {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--linea);
+  border-radius: 50%;
+  background: transparent;
+  font: 400 1.75rem / 1 var(--sans);
+  cursor: pointer;
+}
+.cerrar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+.cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.vista {
+  height: 100%;
+  padding: 0.5rem 1.25rem 1rem;
+}
+/* la demostración usa todo el alto */
+.vista.entera {
+  padding-top: 0;
+}
+
+/* Las categorías, cada una con su botón de camisa cosido sobre el hilo */
+.pestanas {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.pestanas::before {
+  content: '';
+  position: absolute;
+  inset: 16px 8% auto;
+  border-top: 2px dashed rgb(var(--cielo-rgb) / 0.6);
+}
+[role='tab'] {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0 0.25rem 0.15rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #e9f4f8;
+  font: 600 var(--t-s) / 1.3 var(--grotesca);
+  cursor: pointer;
+}
+[role='tab']:focus-visible {
+  outline: 2px solid var(--papel);
+}
+.broche {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff, var(--papel) 45%, #d3cabb);
+  box-shadow:
+    inset 0 -2px 3px rgb(var(--pavo-rgb) / 0.35),
+    0 4px 9px -2px rgb(0 0 0 / 0.5);
+  transition:
+    scale 0.2s var(--ease-salida),
+    box-shadow 0.2s var(--ease-salida);
+}
+.broche svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+.agujeros {
+  stroke: var(--tinta-cielo);
+  stroke-width: 4px;
+}
+.puntada {
+  stroke: var(--pavo);
+  stroke-width: 1.8px;
+}
+[aria-selected='true'] {
+  color: #7ffaff;
+}
+[aria-selected='true'] .broche {
+  scale: 1.1;
+  box-shadow:
+    0 0 0 3px #00f0ff,
+    0 0 18px 4px rgb(0 240 255 / 0.6);
+}
+.corto {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  dialog {
+    width: calc(100vw - 0.75rem);
+    height: calc(100dvh - 0.75rem);
+    margin: auto;
+    gap: 0.6rem;
+  }
+  header {
+    padding-left: 1.1rem;
+  }
+  .vista {
+    height: auto;
+    min-height: 100%;
+    padding-inline: 1rem;
+  }
+  .vista.entera {
+    height: 100%;
+  }
+  .largo {
+    display: none;
+  }
+  .corto {
+    display: block;
+  }
+}

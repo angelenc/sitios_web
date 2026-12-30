@@ -1,14 +1,21 @@
-import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Paso } from '../../components/bienvenida/ventana-categoria/apartados';
+import { VentanaCategoriaComponent } from '../../components/bienvenida/ventana-categoria/ventana-categoria.component';
 import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
 import { EscribirComponent } from '../../components/motion/escribir.component';
 import { CineticaComponent } from '../../components/motion/cinetica.component';
+import { EscenarioComponent } from '../../components/escenario/escenario.component';
+import { GuiaTallasComponent } from '../../components/guia-tallas/guia-tallas.component';
 import { ContadorComponent } from '../../components/motion/contador.component';
 import { TercioInferiorComponent } from '../../components/motion/tercio-inferior.component';
 import { SolComponent } from '../../components/motion/sol.component';
+import { PalomitaComponent } from '../../components/motion/palomita.component';
+import { PreguntasComponent } from '../../components/preguntas/preguntas.component';
 import { RouterLink } from '@angular/router';
+import { LuzEstudioDirective } from '../../directives/luz-estudio.directive';
 import { ColorProducto, Producto } from '../../models/producto.model';
 import { CatalogoService } from '../../services/catalogo.service';
-import { muestraOriginal } from '../../utils/colores';
+import { muestraOriginal, tonoDeFondo } from '../../utils/colores';
 import { normalizar, valor } from '../../utils/texto';
 import { reducirMovimiento } from '../../utils/movimiento';
 import { muestraP3 } from '../../utils/p3';
@@ -23,6 +30,12 @@ import { muestraP3 } from '../../utils/p3';
     ContadorComponent,
     TercioInferiorComponent,
     SolComponent,
+    GuiaTallasComponent,
+    EscenarioComponent,
+    VentanaCategoriaComponent,
+    PalomitaComponent,
+    PreguntasComponent,
+    LuzEstudioDirective,
   ],
   templateUrl: './catalogo.page.html',
   styleUrl: './catalogo.page.scss',
@@ -33,10 +46,11 @@ export class CatalogoPage {
   protected readonly valor = valor;
   protected readonly muestraOriginal = muestraOriginal;
   protected readonly muestraP3 = muestraP3;
-  protected readonly categorias = ['Todas', 'Hombre', 'Mujer', 'Camisas', 'Equipo alimenticio', 'Gorras'];
+  protected readonly tonoDeFondo = tonoDeFondo;
+  protected readonly categorias = ['Todas', 'Polos', 'Camisas', 'Equipo alimenticio', 'Gorras'];
   protected readonly materiales = ['Pique', 'Dry fit', '50% poliéster', '50% algodón', '1 bordado', 'Tallas 28 a 48'];
   protected readonly palabrasMateriales = ['Piqué.', 'Dry fit.', 'Algodón.', 'Poliéster.', 'Bordado.'];
-  protected readonly titular = 'Camisas que se sienten bien y se ven mejor.';
+  protected readonly titular = 'Vestir bien a tu equipo es cuidarlo.';
 
   protected readonly modelos = this.catalogo.productos.length;
   protected readonly telas = [
@@ -53,28 +67,17 @@ export class CatalogoPage {
       modelos: this.catalogo.productos.filter((p) => p.material.includes('Dry fit')),
     },
   ];
-  protected readonly preguntas = [
-    { p: '¿El bordado tiene costo extra?', r: 'No. Cada playera incluye un bordado.' },
-    { p: '¿Qué tallas manejan?', r: 'En hombre de la 28 a la 48; en mujer de XCH a XXXG. Todas las tallas en todos los modelos.' },
-    {
-      p: '¿Puedo ver la prenda en otro color?',
-      r: 'Sí. En cada modelo eliges entre los colores disponibles y la vista previa tiñe la prenda real; los logos se ajustan para que se lean bien sobre el color nuevo.',
-    },
-    { p: '¿De qué está hecha la tela?', r: '50% poliéster y 50% algodón, en piqué o en dry fit según el modelo.' },
-    { p: '¿Cómo recibo mi cotización?', r: 'Al enviar el formulario de la prenda te llega una copia por correo y el equipo de servicio la revisa.' },
-  ];
   protected readonly tallas = new Set(this.catalogo.productos.flatMap((p) => p.tallas)).size;
   protected readonly colores = new Set(this.catalogo.productos.flatMap((p) => p.colores.map((c) => c.nombre))).size;
 
   protected readonly texto = signal('');
   protected readonly categoria = signal('Todas');
   protected readonly resultados = computed(() => this.buscar(this.texto(), this.categoria()));
-  /** Resultados por sección: polos de hombre, polos de mujer, camisas, equipo alimenticio y gorras (solo los grupos con prendas). */
+  /** Resultados por sección: polos, camisas, equipo alimenticio y gorras (solo los grupos con prendas). */
   protected readonly grupos = computed(() => {
     const r = this.resultados();
     return [
-      { clave: 'Hombre', titulo: 'Playeras de hombre', prendas: r.filter((p) => p.categoria === 'Polos' && p.genero === 'Hombre') },
-      { clave: 'Mujer', titulo: 'Playeras de mujer', prendas: r.filter((p) => p.categoria === 'Polos' && p.genero === 'Mujer') },
+      { clave: 'Polos', titulo: 'Playeras polo', prendas: r.filter((p) => p.categoria === 'Polos') },
       { clave: 'Camisas', titulo: 'Camisas Oxford', prendas: r.filter((p) => p.categoria === 'Camisas') },
       { clave: 'Alimenticio', titulo: 'Equipo alimenticio', prendas: r.filter((p) => p.categoria === 'Equipo alimenticio') },
       { clave: 'Gorras', titulo: 'Gorras', prendas: r.filter((p) => p.categoria === 'Gorras') },
@@ -87,8 +90,7 @@ export class CatalogoPage {
   private buscar(texto: string, categoria: string): Producto[] {
     const terminos = normalizar(texto).split(/\s+/).filter(Boolean);
     return this.catalogo.productos.filter((p) => {
-      // El filtro acepta género (Hombre / Mujer) o categoría
-      if (categoria !== 'Todas' && p.categoria !== categoria && p.genero !== categoria) return false;
+      if (categoria !== 'Todas' && p.categoria !== categoria) return false;
       const indice = normalizar(`${p.nombre} ${p.categoria} ${p.material} ${p.palabrasClave}`);
       return terminos.every((t) => indice.includes(t));
     });
@@ -140,7 +142,17 @@ export class CatalogoPage {
       destruir.onDestroy(() => clearTimeout(entrada));
       if (reducirMovimiento() || this.destacados.length < 2) return;
       let pendiente = 0;
-      const cambiar = () => {
+      let descargando = false;
+      let fuera = false;
+      const cambiar = async () => {
+        if (descargando) return;
+        // La siguiente prenda se descarga antes de quitar la actual: con red lenta el marco se quedaba vacío
+        descargando = true;
+        const foto = new Image();
+        foto.src = this.destacados[(this.indiceDestacado() + 1) % this.destacados.length].recorte!;
+        await foto.decode().catch(() => undefined);
+        descargando = false;
+        if (fuera) return;
         this.ocultando.set(true);
         pendiente = window.setTimeout(() => {
           this.indiceDestacado.update((i) => (i + 1) % this.destacados.length);
@@ -150,6 +162,7 @@ export class CatalogoPage {
       };
       const id = window.setInterval(cambiar, 4500);
       destruir.onDestroy(() => {
+        fuera = true;
         clearInterval(id);
         clearTimeout(pendiente);
       });
@@ -161,18 +174,14 @@ export class CatalogoPage {
    * todas las prendas en cada cambio de página).
    */
   protected readonly transicion = signal<string | null>(null);
-  private cuadroFoco = 0;
 
-  /** Mueve el foco de luz de la tarjeta hacia el cursor, una vez por fotograma. */
-  protected foco(evento: PointerEvent): void {
-    const el = evento.currentTarget as HTMLElement;
-    const { clientX, clientY } = evento;
-    cancelAnimationFrame(this.cuadroFoco);
-    this.cuadroFoco = requestAnimationFrame(() => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--mx', `${clientX - r.left}px`);
-      el.style.setProperty('--my', `${clientY - r.top}px`);
-    });
+  /** Colores de las tarjetas ya tocadas: se calculan en segundo plano solo para esas (generarlos todos bloquearía la página). */
+  protected readonly precargadas = signal<ReadonlyMap<string, readonly string[]>>(new Map());
+  protected readonly sinVariantes: readonly string[] = [];
+
+  protected precargar(p: Producto): void {
+    if (this.precargadas().has(p.slug)) return;
+    this.precargadas.update((m) => new Map(m).set(p.slug, p.colores.map((c) => c.hex)));
   }
 
   /** Vuelve la tarjeta a la foto original de la camisa. */
@@ -182,6 +191,28 @@ export class CatalogoPage {
       siguientes.delete(slug);
       return siguientes;
     });
+  }
+
+  // «Cómo cotizar»: cada paso abre su ventana y la página de atrás se queda quieta
+  protected readonly ventana = signal<{ paso: Paso; origen: Element; boton: HTMLButtonElement } | null>(null);
+  private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private pausadas: Animation[] = [];
+
+  protected abrirPaso(paso: Paso, evento: Event): void {
+    const boton = evento.currentTarget as HTMLButtonElement;
+    this.pausadas = this.raiz.getAnimations({ subtree: true }).filter(
+      // las de las tarjetas se pausan por CSS (.quieta): un play() desde aquí les quitaría la pausa fuera de pantalla
+      (a) => a instanceof CSSAnimation && a.playState === 'running' && !(a.effect as KeyframeEffect).target?.closest('.vista'),
+    );
+    this.pausadas.forEach((a) => a.pause());
+    this.ventana.set({ paso, boton, origen: boton.closest('li')!.querySelector('svg')! });
+  }
+
+  protected cerrarPaso(): void {
+    const boton = this.ventana()?.boton;
+    this.ventana.set(null);
+    this.pausadas.forEach((a) => a.play());
+    boton?.focus({ preventScroll: true });
   }
 
   protected limpiar(): void {

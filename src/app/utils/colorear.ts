@@ -23,7 +23,17 @@ const INTENSIDAD_PLIEGUE = 0.9;
 /** Radio (px) de la transición entre una zona lisa y la tela con la luz de la foto. */
 const RADIO_TRANSICION = 6;
 /** Cuánto de la luz amplia de la foto (volumen del cuerpo, no los pliegues) pasa al color nuevo. */
-const VOLUMEN = 0.6;
+const VOLUMEN = 0.15;
+/**
+ * Un color vivo casi no se puede aclarar (el amarillo ya llega a 255): lo que pasa del tope se va un poco hacia blanco,
+ * como el brillo real de la tela. Recortarlo dejaba liso el lado iluminado y con pliegues el otro: la prenda se veía
+ * partida en dos.
+ */
+const BRILLO = 0.6;
+/** Lo más que se acerca a blanco: más arriba, el rojo se veía rosado. */
+const TOPE_BRILLO = 0.18;
+/** Lo más que se aclara un color, si no topa antes con 255. */
+const TOPE_LUZ = 1.3;
 /** Tope de la luz de referencia de los pliegues (ver pintarPixeles). */
 const LUZ_PLIEGUE = 0.35;
 /** Paso entre zonas en el mapa (valor del píxel = número de zona × PASO_ZONA). */
@@ -346,6 +356,8 @@ export function colorearPrenda(src: string, hex: string, capas: readonly CapaPre
   const clave = `${src}|${hex.toLowerCase()}|${JSON.stringify(capas)}|${usaP3()}`;
   let url = variantes.get(clave);
   if (!url) {
+    urgente = src;
+    if (puestos) repartir();
     url = medirLuzDe(src)
       .then((luz) => (luz ? pintar(luz, hex, capas) : src))
       .catch((e) => {
@@ -377,7 +389,7 @@ function enReposo(fn: () => void): void {
 export function medirLuzDe(src: string): Promise<Luz | null> {
   let luz = luces.get(src);
   if (!luz) {
-    luz = Promise.all([cargar(src), cargar(mapaDe(src))]).then(([img, mapa]) => medirLuz(img, mapa));
+    luz = Promise.all([cargar(src), cargar(mapaDe(src))]).then(([img, mapa]) => medirLuz(src, img, mapa));
     // Un fallo no se guarda: la siguiente vez se reintenta
     luz.catch(() => luces.delete(src));
     luces.set(src, luz);
@@ -418,40 +430,63 @@ interface PixelesLuz {
  * Mide la luz en un worker: es la parte pesada (más de un segundo en el hilo principal) y bloqueaba la página al
  * tocar el primer color de una tarjeta. Sin Worker (pruebas, navegador antiguo) se calcula aquí, como antes.
  */
-let worker: Worker | null | undefined;
-const pendientes = new Map<number, (luz: Luz | null) => void>();
-let siguienteId = 0;
+type Resolver = (luz: Luz | null) => void;
+interface Puesto {
+  worker: Worker | null;
+  enCurso: Resolver | null;
+}
+/** Prendas por medir (~1 s cada una). */
+const cola: { src: string; pixeles: PixelesLuz; resolver: Resolver }[] = [];
+/** El primer worker atiende la cola en orden; el segundo, solo la prenda en la que se acaba de pedir un color. */
+let puestos: Puesto[] | undefined;
+let urgente = '';
 
-function trabajador(): Worker | null {
-  if (worker === undefined) {
-    try {
-      worker = new Worker(new URL('./colorear.worker', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<{ id: number; luz: Luz | null }>) => {
-        pendientes.get(data.id)?.(data.luz);
-        pendientes.delete(data.id);
-      };
-      worker.onerror = () => {
-        worker = null; // shortcut: si el worker falla, lo que esté en curso queda sin resolver; se recarga la página
-      };
-    } catch {
-      worker = null;
-    }
+function crearPuesto(): Puesto {
+  const puesto: Puesto = { worker: null, enCurso: null };
+  const terminar = (luz: Luz | null) => {
+    puesto.enCurso?.(luz);
+    puesto.enCurso = null;
+    repartir();
+  };
+  try {
+    puesto.worker = new Worker(new URL('./colorear.worker', import.meta.url), { type: 'module' });
+    puesto.worker.onmessage = ({ data }: MessageEvent<Luz | null>) => terminar(data);
+    puesto.worker.onerror = () => {
+      puesto.worker = null; // la prenda en curso se queda con la foto original; las siguientes se miden aquí
+      terminar(null);
+    };
+  } catch {
+    /* sin Worker se mide en el hilo principal */
   }
-  return worker ?? null;
+  return puesto;
 }
 
-function medirLuz(img: HTMLImageElement, mapa: HTMLImageElement): Promise<Luz | null> {
+function repartir(): void {
+  puestos ??= [crearPuesto(), crearPuesto()];
+  puestos.forEach((puesto, i) => {
+    if (puesto.enCurso) return;
+    const u = cola.findIndex((t) => t.src === urgente);
+    if (u < 0 && (i || !cola.length)) return;
+    const [{ pixeles, resolver }] = cola.splice(Math.max(0, u), 1);
+    if (puesto.worker) {
+      puesto.enCurso = resolver;
+      puesto.worker.postMessage(pixeles, [pixeles.foto.buffer, pixeles.pm.buffer]);
+    } else {
+      resolver(medirLuzDePixeles(pixeles));
+      queueMicrotask(repartir);
+    }
+  });
+}
+
+function medirLuz(src: string, img: HTMLImageElement, mapa: HTMLImageElement): Promise<Luz | null> {
   const ancho = img.naturalWidth;
   const alto = img.naturalHeight;
   const foto = leerPixeles(img, ancho, alto);
   const pm = leerPixeles(mapa, ancho, alto);
   if (!foto || !pm) return Promise.resolve(null);
-  const w = trabajador();
-  if (!w) return Promise.resolve(medirLuzDePixeles({ foto, pm, ancho, alto }));
   return new Promise((resolver) => {
-    const id = siguienteId++;
-    pendientes.set(id, resolver);
-    w.postMessage({ id, foto, pm, ancho, alto }, [foto.buffer, pm.buffer]);
+    cola.push({ src, pixeles: { foto, pm, ancho, alto }, resolver });
+    repartir();
   });
 }
 
@@ -693,7 +728,7 @@ export function pintarPixeles(luz: Luz, hex: string, capas: readonly CapaPrenda[
     }
     const [r, g, b] = aRgb(color);
     // Tope de luz: ningún canal pasa de 255, así un brillo no recorta un canal y desvía el tono (naranja → amarillo)
-    porZona.push([r, g, b, Math.max(0.02, luminancia(r / 255, g / 255, b / 255)), Math.min(1.3, 255 / Math.max(r, g, b, 1))]);
+    porZona.push([r, g, b, Math.max(0.02, luminancia(r / 255, g / 255, b / 255)), Math.min(TOPE_LUZ, 255 / Math.max(r, g, b, 1))]);
   }
   for (let i = 0; i < zona.length; i++) {
     const destino = porZona[zona[i]];
@@ -712,17 +747,19 @@ export function pintarPixeles(luz: Luz, hex: string, capas: readonly CapaPrenda[
        amarillo) se mide contra una luz intermedia: contra la del color claro los pliegues casi desaparecían (tela
        plana, como dibujada) y contra la de la foto negra el grano del tejido se volvía motas */
     const referencia = Math.max(media[i], Math.min(luzColor, LUZ_PLIEGUE));
-    // Tope de brillo: ningún canal pasa de 255 (aclarar hacia blanco volvía rosado el rojo y se salía de tono)
-    let sombra = Math.min(tope, Math.max(0.35, volumen[i] * (1 + (delta[i] * INTENSIDAD_PLIEGUE) / referencia)));
+    let sombra = Math.max(0.35, volumen[i] * (1 + (delta[i] * INTENSIDAD_PLIEGUE) / referencia));
     if (planaZona[4] && cercaDetalles[i] > 0) {
       // Junto a una zona lisa (tela que rodea un bordado) la luz de la foto se funde con la lisa: sin borde visible
       const w = Math.min(1, cercaDetalles[i] * 2);
       sombra = w * Math.min(tope, volumenTela[i]) + (1 - w) * sombra;
     }
     const k = i * 4;
-    px[k] = r * sombra;
-    px[k + 1] = g * sombra;
-    px[k + 2] = b * sombra;
+    // En un color oscuro (negro) el tope es TOPE_LUZ, no el 255: ahí el brillo solo blanqueaba las costuras
+    const brillo = tope < TOPE_LUZ ? Math.min(TOPE_BRILLO, Math.max(0, sombra - tope) * BRILLO) : 0;
+    sombra = Math.min(tope, sombra);
+    px[k] = r * sombra + (255 - r * sombra) * brillo;
+    px[k + 1] = g * sombra + (255 - g * sombra) * brillo;
+    px[k + 2] = b * sombra + (255 - b * sombra) * brillo;
   }
   /* Filo de logos, botones y piezas conservadas: la pieza se mezcla con el color nuevo de la tela vecina (no con
      el de la foto). Si la tela vecina no se pinta en esta variante, el filo queda como en la foto. */

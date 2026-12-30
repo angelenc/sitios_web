@@ -1,8 +1,8 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { CapaPrenda } from '../../models/producto.model';
 import { colorearPrenda, medirLuzDe, precargarVariantes } from '../../utils/colorear';
 
-const DURACION_FUNDIDO = 200;
+const DURACION_FUNDIDO = 450;
 
 /**
  * Recorte real de la playera (con transparencia) sobre un campo cuadrado.
@@ -16,12 +16,18 @@ const DURACION_FUNDIDO = 200;
   selector: 'app-prenda-recortada',
   template: `
     <div class="cuerpo">
-      <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" />
+      <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" (load)="cargada.set(true)" (error)="cargada.set(true)" />
       <img #frente class="frente" alt="" aria-hidden="true" decoding="async" />
     </div>
   `,
+  host: {
+    '[class.cargando]': '!cargada()',
+    '[class.pintando]': 'pintando()',
+    '[attr.aria-busy]': '!cargada() || pintando()',
+  },
   styles: `
     :host {
+      position: relative;
       display: grid;
       place-items: center;
       aspect-ratio: 4 / 5;
@@ -55,6 +61,55 @@ const DURACION_FUNDIDO = 200;
     .frente:not([src]) {
       display: none;
     }
+    /* Esqueleto con forma de playera mientras llega la foto y aro mientras se calcula el color. Ambos esperan
+       150 ms invisibles: si todo llega antes, no parpadean. */
+    :host(.cargando)::after,
+    :host(.pintando)::before {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+    }
+    :host(.cargando)::after {
+      inset: 14% 17%;
+      background: rgb(22 20 17 / 0.09);
+      clip-path: polygon(34% 0, 66% 0, 100% 17%, 89% 36%, 78% 31%, 78% 100%, 22% 100%, 22% 31%, 11% 36%, 0 17%);
+      animation: aparecer 0.01s 0.15s forwards;
+    }
+    /* El aro no gira: con el procesador 4x más lento, girarlo sumaba ~0,45 s al primer color (medido). */
+    :host(.pintando)::before {
+      z-index: 1;
+      left: calc(50% - 16px);
+      bottom: 14%;
+      width: 32px;
+      height: 32px;
+      box-sizing: border-box;
+      border: 3px solid rgb(255 255 255 / 0.9);
+      border-top-color: var(--pavo);
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgb(22 20 17 / 0.35);
+      animation: aparecer 0.01s 0.15s forwards;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :host(.cargando)::after {
+        animation:
+          aparecer 0.01s 0.15s forwards,
+          pulso 1.4s ease-in-out 0.16s infinite alternate;
+      }
+    }
+    @keyframes aparecer {
+      to {
+        opacity: 1;
+      }
+    }
+    @keyframes pulso {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0.4;
+      }
+    }
   `,
 })
 export class PrendaRecortadaComponent {
@@ -73,6 +128,8 @@ export class PrendaRecortadaComponent {
   private readonly frente = viewChild.required<ElementRef<HTMLImageElement>>('frente');
   private fundido: Animation | null = null;
   private turno = 0;
+  protected readonly cargada = signal(false);
+  protected readonly pintando = signal(false);
 
   constructor() {
     /* La luz de la prenda (lo pesado, en un worker) se mide al acercarse la tarjeta a la pantalla: así el primer
@@ -98,9 +155,17 @@ export class PrendaRecortadaComponent {
       const capas = this.capas();
       const turno = ++this.turno;
       const destino = hex ? colorearPrenda(src, hex, capas) : Promise.resolve(src);
-      destino.then((url) => {
-        if (turno === this.turno) void this.mostrar(url, turno);
-      });
+      this.pintando.set(!!hex);
+      destino.then(
+        (url) => {
+          if (turno !== this.turno) return;
+          void this.mostrar(url, turno).finally(() => turno === this.turno && this.pintando.set(false));
+        },
+        () => {
+          // si el color no se puede generar, se queda la imagen que había
+          if (turno === this.turno) this.pintando.set(false);
+        },
+      );
     });
 
     effect(() => {
@@ -134,9 +199,10 @@ export class PrendaRecortadaComponent {
       this.fijar(url);
       return;
     }
+    // La de abajo se queda opaca: con el mismo contorno equivale a un crossfade, sin transparentar a media mezcla
     this.fundido = frente.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: DURACION_FUNDIDO,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      easing: 'ease-in-out',
       fill: 'forwards',
     });
     this.fundido.finished.then(() => turno === this.turno && this.terminarFundido()).catch(() => undefined);
