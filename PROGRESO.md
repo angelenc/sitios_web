@@ -2,6 +2,35 @@
 
 Última actualización: 2026-12-29. Sin claves ni credenciales en este archivo.
 
+## Auditoría general y señales de carga (2026-12-29)
+
+- Informe: `docs/auditoria-2026-12-29.md`. La tela partida y las manchas se corrigieron en `colorear.ts` (`VOLUMEN` 0,15 y `BRILLO` hacia blanco en vez de recortar). Quedan logos (taurus, ardey, gerou, baki), el vivo de activ y bordes de jobs, just, imperial y storm: son máscaras o fotos, no el pintado.
+- Tallas: el PDF da las dos listas en las 28 prendas (hombre 28 a 48, mujer XCH a XXXG). Ya no hay `genero`; `app-guia-tallas` las muestra y `utils/tallas.ts` las separa. En Neon se agregaron las 131 filas que faltaban a los polos.
+- Escenario (`components/escenario`) en tarjetas y ficha: telón del color de la prenda (`tonoDeFondo`), focos y piso; la sombra es `.shirt-shadow` (`styles.scss`).
+- Polo Storm recuperó sus mangas (`scripts/mangas_storm.py`). Datos de clientes: `docs/modelo-encriptacion.md` (v2 diseñada, sin implementar).
+- «Cómo cotizar» (catálogo): cada paso abre `ventana-categoria` con `demo-cotizacion [capitulo]` (`modelo`, `talla`, `cotiza`): se repite sin parar, sin pausa y con la cámara fija. «Bordado incluido» conserva pausa y cámara.
+- Animaciones: insignia del carrito, pastilla del menú, prenda que vuela al carrito (`view-transition-name`), `app-palomita` al confirmar y `animate.leave` al quitar.
+- Preguntas frecuentes en `components/preguntas` (entrada escalonada, despliegue con `::details-content`, signo + que queda en menos). Las garantías del hero usan `app-palomita [repetir]` (se retraza cada 6 s).
+- `prenda-recortada` muestra silueta mientras carga y aro mientras calcula el color (`aria-busy`). `main` mide al menos una pantalla y el titular y la prenda destacada reservan su espacio (CLS de hasta 0,78 a menos de 0,07).
+
+## Vitrina de las tarjetas (2026-12-29)
+- El marco del catálogo es una hornacina en arco (`.nicho` en `catalogo.page.scss`): foco arriba, piso, sombra de contacto y pespunte. `--tono` es el color de la prenda (o el de la variante elegida) y tiñe pared, pespunte y sombra. Las gorras se bajan 11 % para apoyarse en el piso.
+
+## Color en las tarjetas (2026-12-29)
+- El primer color de una tarjeta podía tardar varios segundos: la prenda esperaba detrás de las demás en la cola del worker. Ahora `colorear.ts` tiene un segundo worker reservado para la prenda que se toca (de ~3,3 s a ~1,6 s; los colores siguientes, ~0,3 s).
+
+## Pantalla de bienvenida (2026-12-29)
+- Idea: las curvas del fondo son hilos de bordado. Todo vive en `components/bienvenida/`.
+- `carrusel-prendas`: 8 prendas por slug (`SLUGS`), cambian cada 3 s (la siguiente se decodifica antes); pausa con el cursor o la pestaña oculta (sin botón de pausa); la imagen baja su margen transparente (`translate: 0 9%`, el menor de las 8) para quedar pegada al nombre; con «reducir movimiento» se queda la primera. Toma el nombre y la tela del catálogo.
+- `franja-datos`: «costura viva», un hilo ondulado (vertical bajo 700 px) con un botón de camisa por dato; un destello lo recorre cada 7 s y enciende cada botón (tiempos ligados a las posiciones 12,5/37,5/62,5/87,5 %). Con «reducir movimiento», todo quieto. El botón «Entrar al catálogo» es una etiqueta cosida (`bienvenida.component.scss`).
+- `ventana-categoria`: cada dato de la franja es un botón que abre un `<dialog>` con cuatro pestañas (modelos, telas, tallas y bordado; este último es `demo-cotizacion`). Se descarga al primer clic (`@defer`). Mientras está abierta se pausan carrusel, fondo y animaciones CSS; el titular neón y la estrella (JavaScript) siguen. Prendas de muestra por slug en cada `*-categoria.component.ts`. Las tallas no llevan centímetros: el catálogo no los trae.
+- `signo-estrella`: el «+» del logo gira 2 s y se abre en estrella a los 3,5 s; descansa 5 s, gira y vuelve a «+», en bucle. `MAS` y `ESTRELLA` tienen los mismos puntos: para otra forma basta cambiar `ESTRELLA`.
+- `titulo-luz`: el titular es SVG con contornos de Fraunces y una franja de neón (`--color-neon`) que enciende una línea tras otra (1,4 s cada una y 1,5 s de pausa). Sale del prototipo `docs/prototipos/bienvenida-neon.html`. Los datos (`titulo.datos.ts`) salen de `scripts/generar_titulo_bienvenida.py` (la cabecera dice de dónde bajar la fuente): **cambiar el texto del titular obliga a regenerarlos**.
+- `fondo-hilos`: corriente de líneas en un canvas (`AJUSTES`: líneas, colores, opacidades, amplitud, velocidad). La geometría está en `corriente.ts`: las líneas se apilan con separación mínima, no se cruzan. Se juntan a la altura de la franja de datos, se calman detrás de los textos y toman un tinte leve del neón del titular. Ya no toman el color de la prenda.
+- Animaciones (solo `transform`/`opacity`): entrada de carga una vez (textos escalonados, prenda con escala, menú y datos con fundido), levitación de la prenda (8 px, 7 s, en `.flota`) y hover (botones suben 2 px, flecha avanza, «×» gira). Con «reducir movimiento» no hay entrada ni levitación.
+- Menú (Catálogo, Clientes, Cotizar): al pasar el cursor o enfocar, un destello recorre el borde (10 puntos en `offset-path`, 2,2 s por vuelta) y un resplandor sigue al cursor (`--x`/`--y`, los escribe `luz()`). En táctil solo el resplandor al pulsar; con «reducir movimiento», borde encendido y quieto.
+- Letra de menú, botón, datos y rótulos: Bricolage Grotesque (`--grotesca`, solo aquí). Ya no hay «Cómo cotizar», «desplázate», tarjetas de datos ni `app-letras`.
+
 ## Un solo backend, Spring Boot 3.5.16 y pruebas (2026-12-29)
 - Había dos copias del backend y el `.jar` salía de la vieja, sin la seguridad. Ahora solo vale `catalogo-camisas/backend/`; la vieja quedó como `backend-viejo/` fuera del repositorio (respaldo: tiene la configuración local anterior; se puede borrar).
 - Maven ya no hace falta instalarlo: `mvnw.cmd` lo descarga. Compilar y probar, desde `backend/`: `.\mvnw.cmd clean verify`.
@@ -14,7 +43,7 @@
 ## Tipografía, diseño de catálogos y animaciones (2026-12-28)
 - Letras: **Fraunces** (títulos) y **Source Sans 3** (todo lo demás); ya no hay monoespaciada. Tokens en `styles.scss`: escala `--t-xs … --t-xxl`, `--espaciado-rotulo`; solo pesos 400 y 600. No escribir tamaños ni pesos sueltos.
 - Catálogo: tarjetas en 3 columnas en escritorio (mínimo 308 px, para que las muestras de 44×44 px quepan en una fila).
-- Animaciones: interfaz ≤ 300 ms (cajones/bienvenida ≤ 500), `--ease-salida`, solo `transform`/`opacity` (más cambios de color cortos), `:hover` solo con ratón, `scale(0.97)` al pulsar. Las tarjetas entran solo al cargar (`.resultados.cargado`). Se quitaron: prenda flotando en tarjetas y ficha, destello al cambiar de color, persiana del hero. Se conservan a propósito: titular escrito, contadores, cinta, sol, y letras y camisa flotando de la bienvenida.
+- Animaciones: interfaz ≤ 300 ms (cajones ≤ 500; la entrada de la bienvenida llega a 1,1 s), `--ease-salida`, solo `transform`/`opacity` (más cambios de color cortos), `:hover` solo con ratón, `scale(0.97)` al pulsar. Las tarjetas entran solo al cargar (`.resultados.cargado`). Se quitaron: prenda flotando en tarjetas y ficha, destello al cambiar de color, persiana del hero. Se conservan a propósito: titular escrito, contadores, cinta y sol (las letras flotando de la bienvenida se quitaron el 2026-12-29; la prenda de la bienvenida sí levita).
 - **Colores Display-P3** (`utils/p3.ts`): solo si `(color-gamut: p3)` y hay lienzo `display-p3`; en sRGB la salida es byte a byte la de antes. Lo pintado (zonas y botones a juego) se escribe con los mismos números como P3; lo demás se convierte de sRGB a P3. Las muestras de color usan la clase `muestra` con `--muestra` (hex) y `--muestra-p3`. La verificación de manchas lee lo pintado en `display-p3` y lo conservado en sRGB. Probar con `chromium --force-color-profile=display-p3-d65`.
 - El trazo de los iconos de «Cómo cotizar» sigue (se dibuja una vez al entrar en pantalla; sus reglas están en `styles.scss`).
 - La prueba e2e «los colores del catálogo cambian la prenda» falla en la corrida completa en paralelo (también con el código anterior) y pasa sola: el primer color tarda ~4 s con el servidor de desarrollo.
@@ -81,7 +110,6 @@ Fase 2 (2026-12-28).
 - Sin cambios, revisadas a ojo en todos sus colores: los 17 polos, las 4 prendas de equipo alimenticio y las 3 gorras. Los ΔE altos de la auditoría completa (Activ, Mariner, Trimen, Versa, Clintec) son sombras naturales de cuellos y mangas.
 - Conocido, no es defecto: Elegant en Rojo reporta 276 px «sin pintar» (la tela coral original ya es casi ese rojo). En Taurus queda una raya clara fina a lo largo del cuello: es el borde iluminado de la espuma del maniquí, no tela.
 - Gerou en Amarillo muestra algo de claroscuro en la copa (la gorra negra casi no tiene detalle de luz y al subir el color se amplifica).
-- **Letras y camisa flotando (solo la bienvenida)**: `components/motion/letras.component.ts` (`<app-letras>`) parte el texto en letras que suben y bajan ±0,03 em a destiempo (solo `translate`; quieto con «reducir movimiento»). Se usa únicamente en el titular de la bienvenida, y la camisa de esa escena también flota. En el catálogo no flota nada nuevo (titular y camisa del hero como antes).
 
 ## Gorras (2026-12-18)
 - Única sección de accesorios del catálogo PDF: página 77 con 3 gorras en una sola foto: **Moun** (azul marino liso), **Albein** (blanca, bordado «UBS») y **Gerou** (negra, bordado de taquería). Categoría nueva `Gorras` (chip y sección «Gorras» en el catálogo), corte `gorra`, slugs `gorra-moun`, `gorra-albein`, `gorra-gerou`. El resto del catálogo PDF no trae más accesorios (son chamarras, chalecos, sudaderas, etc.).
@@ -89,14 +117,8 @@ Fase 2 (2026-12-28).
 - Auditoría de manchas: 322 comprobaciones, 0 fallas; 34 de la auditoría completa, 0 fallas. `data.sql` (bloque `seed_gor`) y Neon ya tienen las 3 (28 productos en total).
 - Decisiones a confirmar: el catálogo no trae tela ni precio de las gorras (material «Tela por confirmar», sin precio) y la página repite las dos tablas de tallas de las demás prendas, así que quedaron con las 18 tallas; lo normal en una gorra sería talla única.
 - **Gerou**: se conservan todas las letras e imágenes del bordado (TAQUERÍA, EL RINCONCITO, DESDE 1996 y el emblema, con el rojo oscuro de «EL») con un contorno de 2 px; el negro entre letras toma el color de la gorra.
-- **Albein (estado actual, 2026-12-18)** — las letras NO se dibujan: son el hilo real de la foto. Zonas (`generar_mascaras_gorras.py`, `hilo_albein()`):
-  - `logos` (5): el hilo, conservado tal cual. U = negro (luz < 0,13). B y S = azul marino (luz < 0,40 y azul − rojo ≥ 0,035; la S, de canto y con luz rasante, hasta luz 0,60 con azul − rojo ≥ 0,05). Los filos y la sombra del relieve son gris neutro (azul ≈ rojo) y no entran. Se quitan las motas sueltas (< 40 px), el nudo marino del ojo inferior de la B (`MOTA_B`) y la punta de la S junto al borde de la copa.
-  - `mangas` (3): `PUENTE_B`, un trazo de ~10 px en la cintura de la B, donde en la foto la panza de arriba queda tapada por el filo de la de abajo y la letra se veía cortada; color liso `#333845` (marino medio de la B).
-  - `interior` (6): contorno de ancho fijo (`RADIO_CONTORNO` = 9 px) alrededor del hilo, igual para las tres letras; tono claro del color de la gorra (`tonoClaro`: mitad color, mitad blanco), liso.
-  - `detalles` (4): tela lisa de 16 px más allá del contorno (`RADIO_TELA_LISA`) y todo lo que parecía hilo y se descartó: tapa los filos grises y la sombra del relieve de la foto. Es una zona aparte para que esos grises no oscurezcan la luz del cuerpo.
-  - Capas lisas: campo `plana` de `CapaPrenda` (`CAPAS_ALBEIN` en `productos.data.ts`). En `colorear.ts` se pintan con el color × `volumenTela` (la luz de la tela del cuerpo alrededor, sin filos ni sombras) y la tela vecina pasa de a poco a lisa (`cercaDetalles`, `RADIO_TRANSICION` = 6), así no queda halo. `verificar-colores.ts` compara una capa plana con HEX × esa luz.
-  - La S se ve de canto en la foto y la mayor parte queda detrás del borde de la copa: se ve su espina marina con su contorno.
-  - Auditoría de gorras: 430 comprobaciones de píxeles y 46 de la completa; 0 fallas en la completa y 6 «sin rellenar» en Negro (113 px de sombra oscura que sigue oscura sobre negro). Revisada a ojo con zoom en los 7 colores.
+- **Albein (2026-12-29)** — las letras NO se dibujan: es el bordado real de la foto. `scripts/bordado_albein.py` traza el contorno de U, B y S (con su filo) y lo marca como zona 7, que no se pinta; le da nitidez y refuerza el marino de la S. Sustituye al sistema de zonas lisas (`CAPAS_ALBEIN`), que rompía la B y la S. El recorte sin retocar está en git (6306aaa).
+- Gerou: el bordado sigue siendo el de la foto. Hay una versión redibujada más legible, sin aplicar, pendiente de que el usuario la apruebe.
 - Retoque de Olimpia: `scripts/retocar_mascara_olimpia.py` (motas de «detalles» del cuello). `generar_mascaras.py` falla hoy en `zonificar` (`vivo` sin definir): no correrlo entero.
 - Moun no lleva bordado. Las máscaras de gorras se regeneran con `python scripts/generar_mascaras_gorras.py <carpeta con recorte/> <salida>` y se copia `mascaras/<clave>.png` a `public/gorras-mascaras/`.
 - Pruebas e2e: 28 prendas en total y 3 pruebas nuevas de Gorras (sin ejecutar todavía).

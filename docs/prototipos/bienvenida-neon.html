@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qué gusto verte por aquí</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&display=swap">
+<style>
+:root {
+  --color-neon: #00F0FF;
+  --color-nucleo: #F4FFFF;
+  --duracion-barrido: 1.4s;
+  --pausa-entre-ciclos: 1.5s;
+  --num-ondas: 10;
+  --amplitud-onda: 20px;
+  --velocidad-onda: 1;
+}
+html, body { margin: 0; background: #000000; overflow: hidden; }
+body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; }
+
+/* El JS lee el color ya resuelto de aquí: canvas no siempre entiende color-mix() con variables */
+canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0;
+  color: color-mix(in srgb, var(--color-neon) 62%, #2c3d45);
+}
+
+h1 {
+  position: relative; z-index: 1; margin: 0; text-align: center;
+  font: 700 clamp(24px, min(11.5vw, 34vh), 120px)/1.15 Fraunces, Georgia, serif;
+  font-synthesis: none; letter-spacing: 0.02em; white-space: nowrap;
+}
+.fila { display: block; }
+.linea { display: inline-block; position: relative; }
+
+/* El relleno da sitio a la cola de la Q y a los descendentes; el margen lo compensa */
+.metal, .neon {
+  display: block; padding: .25em .2em; margin: -.25em -.2em;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.metal {
+  background-image:
+    repeating-linear-gradient(102deg, rgb(255 255 255 / .09) 0 1px, transparent 1px 3px, rgb(0 0 0 / .14) 3px 4px, transparent 4px 7px),
+    linear-gradient(135deg, rgb(255 255 255 / .22), transparent 45%, rgb(0 0 0 / .22)),
+    linear-gradient(180deg,
+      #656d78 0%, #8d96a2 24%, #c3cad3 32%, #f4f7fb 37%, #a9b1bc 41%,
+      #6d7580 52%, #4d545e 61%, #6f7782 68%, #b4bcc7 73%, #69717c 79%, #454b54 100%);
+  filter: drop-shadow(0 .03em .04em rgb(0 0 0 / .85));
+}
+/* Media franja <= 10% del degradado: así entra y sale por completo de la línea */
+.neon {
+  position: absolute; left: 0; top: 0; visibility: hidden;
+  background-image: linear-gradient(90deg,
+    transparent 40%,
+    color-mix(in srgb, var(--color-neon) 30%, transparent) 43%,
+    var(--color-neon) 47.5%,
+    var(--color-nucleo) 50%,
+    var(--color-neon) 52.5%,
+    color-mix(in srgb, var(--color-neon) 40%, transparent) 55%,
+    transparent 58%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  filter:
+    drop-shadow(0 0 min(6px, .05em) var(--color-neon))
+    drop-shadow(0 0 min(16px, .134em) var(--color-neon))
+    drop-shadow(0 0 min(35px, .29em) var(--color-neon));
+}
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<h1>
+  <span class="fila"><span class="linea"><span class="metal">Qué gusto</span><span class="neon" aria-hidden="true">Qué gusto</span></span></span>
+  <span class="fila"><span class="linea"><span class="metal">verte por aquí.</span><span class="neon" aria-hidden="true">verte por aquí.</span></span></span>
+</h1>
+<script>
+const lienzo = document.querySelector('canvas');
+const ctx = lienzo.getContext('2d');
+const neones = [...document.querySelectorAll('.neon')];
+const estilo = getComputedStyle(document.documentElement);
+const variable = nombre => parseFloat(estilo.getPropertyValue(nombre));
+const DURACION = variable('--duracion-barrido');
+const PAUSA = variable('--pausa-entre-ciclos');
+const NUM = variable('--num-ondas');
+const AMPLITUD = variable('--amplitud-onda');
+const VELOCIDAD = variable('--velocidad-onda');
+const COLOR = getComputedStyle(lienzo).color;
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+const POSE = 12; // instante elegido para la pose fija
+
+let ancho, alto, centros, mascara, cuadro, inicio;
+
+function medir() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  ancho = lienzo.clientWidth;
+  alto = lienzo.clientHeight;
+  lienzo.width = ancho * dpr;
+  lienzo.height = alto * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mascara = ctx.createLinearGradient(0, 0, ancho, 0);
+  [[0, 0], [.08, .35], [.3, 1], [.7, 1], [.92, .35], [1, 0]]
+    .forEach(([x, a]) => mascara.addColorStop(x, `rgb(0 0 0 / ${a})`));
+  centros = neones.map(n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; });
+}
+
+// foco: { y, fuerza } de la línea que se está barriendo, o null
+function ondas(t, foco) {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, ancho, alto);
+  ctx.strokeStyle = COLOR;
+  const sigma = alto * .12;
+  for (let j = 0; j < NUM; j++) {
+    const base = alto * (j + .5) / NUM;
+    const fondo = .5 + .5 * Math.sin(j * 2.3); // profundidad: 0 lejos, 1 cerca
+    const fase = j * .35;
+    const luz = foco ? .12 * foco.fuerza * Math.exp(-(((base - foco.y) / sigma) ** 2)) : 0;
+    ctx.globalAlpha = .19 + .11 * fondo + luz;
+    ctx.lineWidth = 1 + .5 * fondo;
+    ctx.beginPath();
+    for (let x = 0; x <= ancho + 8; x += 8) {
+      const y = base + AMPLITUD * (
+        .7 * Math.sin(x * 2 * Math.PI / 1100 - .21 * VELOCIDAD * t + fase) +
+        .3 * Math.sin(x * 2 * Math.PI / 620 - .31 * VELOCIDAD * t + fase));
+      x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // un solo desvanecido lateral para todas las líneas
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = mascara;
+  ctx.fillRect(0, 0, ancho, alto);
+}
+
+function fotograma(ahora) {
+  inicio ??= ahora;
+  const t = (ahora - inicio) / 1000;
+  const enCiclo = t % (neones.length * DURACION + PAUSA);
+  const activa = Math.floor(enCiclo / DURACION); // >= nº de líneas durante la pausa
+  const u = enCiclo / DURACION - activa;
+  neones.forEach((n, i) => {
+    n.style.visibility = i === activa ? 'visible' : 'hidden';
+    if (i === activa) n.style.backgroundPositionX = `${50 + 50 * Math.cos(Math.PI * u)}%`;
+  });
+  ondas(POSE + t, activa < neones.length ? { y: centros[activa], fuerza: Math.sin(Math.PI * u) ** 2 } : null);
+  cuadro = requestAnimationFrame(fotograma);
+}
+
+function arrancar() {
+  cancelAnimationFrame(cuadro);
+  inicio = undefined;
+  medir();
+  neones.forEach(n => n.style.visibility = 'hidden');
+  if (quieto.matches) ondas(POSE, null);
+  else cuadro = requestAnimationFrame(fotograma);
+}
+
+// Sin conexión se arranca igual con la serif de respaldo
+document.fonts.load('700 100px Fraunces', 'Qué').catch(() => {})
+  .then(() => document.fonts.ready)
+  .then(() => {
+    arrancar();
+    quieto.addEventListener('change', arrancar);
+    addEventListener('resize', () => { medir(); if (quieto.matches) ondas(POSE, null); });
+  });
+</script>
+</body>
+</html>
