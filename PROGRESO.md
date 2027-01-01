@@ -1,13 +1,52 @@
 # Uni + · Catálogo de camisas — Progreso y notas para retomar
 
-Última actualización: 2026-12-29. Sin claves ni credenciales en este archivo.
+Última actualización: 2026-12-30. Sin claves ni credenciales en este archivo.
+
+## Anatomía de una camisa (2026-12-30)
+- Apartado al final del catálogo (`#anatomia`, enlace en el pie). Se descarga y se prepara en segundo plano al cargar el catálogo (`@defer (on idle)`), no al llegar: en la primera visita congelaba la página 4,7 s compilando `TELA_F`. Ahora los efectos se compilan en paralelo y lo demás va por partes (`respiro.ts`); queda lista ~3 s después de cargar. En `TELA_F` no usar `dFdx`/`fwidth` dentro del ciclo: multiplica ese tiempo. Medir siempre con `--disable-gpu-shader-disk-cache`, porque el navegador guarda lo compilado y el problema no se repite. Todo en `components/anatomia/`: `anatomia.component.*` (texto, scroll, etiquetas, controles) y la escena WebGL (`escena.ts`; contrato en `escena.tipos.ts`; respaldo sin WebGL en `public/anatomia/camisa.webp`).
+- Las etiquetas sobre las piezas se colocan con la constante `ETIQUETAS` (x, y en % del marco); los nombres de figura, con `FIGURAS`.
+- Sin WebGL2, si no llega una imagen o se pierde el contexto, se queda la imagen de respaldo y el texto completo. Si cambia la prenda, hay que volver a sacarla.
+- La sección no puede llevar `overflow`, `contain` ni `content-visibility`: rompen la figura fija.
+- La prenda es una **playera negra** de cuello redondo en sarga (2026-12-31, a petición del usuario), diseño ilustrativo en 3D y no una foto: las imágenes que mandó son solo referencia (una trae marca de agua de Dreamstime). Se genera en `prenda.ts` (medidas en `MEDIDAS`, 1 px = 1 mm; `prenda.spec.ts` prueba que no tenga huecos). Tonos en `TONOS` y fondo de cada capítulo en `FONDOS` (`escena.ts`); la trama, en `trama` y `sarga` (`sombreadores.ts`). El primer capítulo da la vuelta con el scroll (`vuelta`, `VISTAS`) y tiene botones de vista; en «El bordado» el logo se cose al bajar o con el botón. La tela copia la foto de sarga que mandó el usuario (`lisa` en `sombreadores.ts`) y reacciona como si una mano la tocara (`toque` en `sombreadores.ts`, `moverMano` en `escena.ts`): sola, en un ciclo de 8,4 s (acaricia, pellizca, suelta), o siguiendo el cursor o el dedo; quieta con «reducir movimiento». Las puntadas del pecho usan la misma deformación que la tela (`TOQUE` en `PUNTADA_V`) y cerca del logo la tela se mueve menos (`uCalma`). La banda oscura `.portadilla` (`catalogo.page.html`) separa las preguntas de este apartado. Cuidar el total de triángulos: con 90 mil las pruebas sin tarjeta gráfica se pasaban de tiempo.
+- Tipografía por capítulo: `.tema`, título, `.entrada` y detalle (`anatomia.component.scss`), con letras muy juntas (-0,055em en títulos).
+- Tirón de la primera bajada (inicio a primeras tarjetas; el apartado no lo causa): la tarjeta gráfica prepara cada tipo de dibujo la primera vez que aparece. Bajó de ~1,85 s sumados a ~1 s quitando el `conic-gradient` de «Ver cómo» y las `mask` de la cinta, y con `in srgb` en los degradados oklch de la vitrina. Lo que queda son los recortes redondeados, los focos y la sombra de las prendas. `content-visibility` no influye (medido). Evitar conic-gradient, mask y degradados oklch sin `in srgb`.
+- Pruebas: describe «anatomía de una camisa» en `tests/flujo.spec.ts`.
+
+## 29 prendas nuevas (2026-12-30): 57 de 78 en la página
+- **Chamarras y chalecos (15)**: `src/app/data/chamarras.data.ts`, aprobadas. **Equipo de trabajo (14)**: `trabajo.data.ts`, aprobadas en segunda revisión; la bata de cargo conserva una mitad algo distinta (la foto está casi negra de ese lado).
+- Cómo agregar más: `docs/inventario/guia-prendas-nuevas.md` (archivos, zonas y reglas), `scripts/recorte_comun.py` y los pares `recortar_*.py` / `generar_mascaras_*.py` de cada sección. Láminas de revisión en `docs/auditoria/nuevas-*.jpg`.
+- Las secciones viven en `SECCIONES` (`producto.model.ts`): filtros, grupos y recuentos salen de ahí. A mano solo quedan los textos que las nombran (`app.html`, `franja-datos`, `index.html`).
+- Lo que más falló: caja de recorte angosta que rebana una manga (comparar siempre con la página), cierres con rayitas (franja limpia con 2 px de zona 7) y prendas con media foto oscura (esa mitad va en zona 6).
+- Los nombres sin modelo en el catálogo son descriptivos («Chaleco de Seguridad Lima», «Bata con Bolsa de Cargo»…). Colores según lo impreso: no todas ofrecen los seis.
+- `data.sql` ya trae las 29 (bloque `seed_nuevas`), cotejadas con los datos de la página pero **sin ejecutar en una base**: Windows (Device Guard) empezó a bloquear el `postgres.exe` de las pruebas. **En Neon no están**: hasta agregarlas, cotizarlas da «Producto no existe».
+- Decisiones del usuario: todas las prendas incluyen 1 bordado, también Moun y las 5 que el catálogo no lo dice; Ardey lleva 2 y manga larga, y Olimpia es de manga larga, como en el catálogo.
+
+## Carrito, tallas y retoques (2026-12-30)
+- **Los datos del cliente y «Cotizar» viven solo en `/carrito`** (decisión del usuario). La ficha arma la prenda y tiene un único botón, «Agregar al carrito». El carrito envía una solicitud por prenda: «Cotizar» (con confirmación previa) o «Levantar pedido». Reemplaza lo que digan las secciones de abajo sobre cotizar desde la ficha.
+- **Talla:** número, letra o ambos; basta uno. Viaja como un texto, «32», «M» o «32 / M» (`utils/tallas.ts`, `Pedido.textoTalla`). La letra extra se guarda en `pedido.tamano_id`, columna nueva y opcional que agrega la migración pendiente.
+- Máscaras retocadas: `scripts/retocar_bordes.py` (activ, just, jobs, imperial, storm), `scripts/retocar_logos.py` (taurus, gerou, baki) y `scripts/retocar_cuello_elegant.py`. Si se regeneran las máscaras, correrlos después. Láminas en `docs/auditoria/retoque-*.jpg`.
+- Quedan: logo de Taurus oscuro en azul, rojo y negro (`tintasPuras` en `logos.ts`, afecta a las 28); Ardey necesita una foto mejor.
+- Los textos y las cifras ya no llaman «polo» o «playera» a todo el catálogo.
+
+## Seguridad reforzada (2026-12-30)
+- **Las claves ya no están en el proyecto ni en OneDrive:** `C:\Users\<usuario>\.uni-mas\claves.properties` (solo la abre ese usuario de Windows). Plantilla: `backend/config/claves.properties.example`. Falta respaldarla.
+- **Cifrado versión 2 programado** (`Cifrador`, `CifradoConverter`, `Cliente.correoIndice`). La base real sigue en versión 1: el servidor **no arranca contra Neon hasta migrar** (una vez, con respaldo: `--app.cifrado.migrar=true`). Todo o nada; se detiene si hay correos repetidos. Ensayada el 2026-12-30 en la rama de Neon `ensayo-cifrado-v2` (base `ensayo`, clientes inventados): 4 de 4 clientes y todos los pedidos conservados, y el servidor funcionó con `uni_app` y sin la clave v1.
+- **Regla del usuario (2026-12-30):** la base real se migra solo cuando él lo pida, sin eliminar ni mover tablas.
+- Arrancar en local (sin más opciones; no cambia tablas ni carga datos): `java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local`, desde `backend/`.
+- Publicar: perfil `prod`. `ComprobarProduccion` impide arrancar sin `verify-full`, con clave del equipo de menos de 16 caracteres, CORS que no sea https exacto, correo de prueba puesto o sin correo de servicio.
+- Variables nuevas: `CIFRADO_CLAVES` (`k1:…`), `CIFRADO_ACTIVA`, `CIFRADO_INDICE`; `CIFRADO_CLAVE` solo para migrar. `EJEMPLOS=true` crea los clientes inventados (antes salían solos); lo necesitan las e2e con base vacía.
+- El correo exige STARTTLS y comprueba al servidor: con un SMTP de prueba sin TLS hay que poner `spring.mail.properties.mail.smtp.starttls.required=false`.
+- También: los intentos de código no se pueden saltar con ráfagas en paralelo, 120 lecturas por minuto por IP, cuerpos sin tamaño → 411, registros sin direcciones, avisos `ALERTA` en el registro y `DELETE /api/clientes/{id}` para cancelar los datos de una persona conservando su pedido.
+- `backend/sql/usuario-app.sql`: usuario de la base con permisos mínimos, probado y sin aplicar en Neon.
+- Pruebas: 23 (`SeguridadTest` 18, `CifradoTest` 5), en verde el 2026-12-30 antes de que Windows bloqueara el PostgreSQL de pruebas.
+- La migración se ensayó en Neon con clientes inventados; la rama `ensayo-cifrado-v2` sigue ahí (contiene una copia cifrada de los datos reales: conviene borrarla).
 
 ## Auditoría general y señales de carga (2026-12-29)
 
 - Informe: `docs/auditoria-2026-12-29.md`. La tela partida y las manchas se corrigieron en `colorear.ts` (`VOLUMEN` 0,15 y `BRILLO` hacia blanco en vez de recortar). Quedan logos (taurus, ardey, gerou, baki), el vivo de activ y bordes de jobs, just, imperial y storm: son máscaras o fotos, no el pintado.
 - Tallas: el PDF da las dos listas en las 28 prendas (hombre 28 a 48, mujer XCH a XXXG). Ya no hay `genero`; `app-guia-tallas` las muestra y `utils/tallas.ts` las separa. En Neon se agregaron las 131 filas que faltaban a los polos.
-- Escenario (`components/escenario`) en tarjetas y ficha: telón del color de la prenda (`tonoDeFondo`), focos y piso; la sombra es `.shirt-shadow` (`styles.scss`).
-- Polo Storm recuperó sus mangas (`scripts/mangas_storm.py`). Datos de clientes: `docs/modelo-encriptacion.md` (v2 diseñada, sin implementar).
+- Escenario (`components/escenario`) en tarjetas y ficha: telón del color de la prenda (`tonoDeFondo`), focos y piso; la sombra es `.shirt-shadow` (`styles.scss`). Con amarillo el telón se aclara (oscuro se veía oliva); antes se corría al ámbar y parecía naranja (2026-12-30).
+- Polo Storm recuperó sus mangas (`scripts/mangas_storm.py`). Datos de clientes: `docs/modelo-encriptacion.md` (v2 programada; falta migrar la base real).
 - «Cómo cotizar» (catálogo): cada paso abre `ventana-categoria` con `demo-cotizacion [capitulo]` (`modelo`, `talla`, `cotiza`): se repite sin parar, sin pausa y con la cámara fija. «Bordado incluido» conserva pausa y cámara.
 - Animaciones: insignia del carrito, pastilla del menú, prenda que vuela al carrito (`view-transition-name`), `app-palomita` al confirmar y `animate.leave` al quitar.
 - Preguntas frecuentes en `components/preguntas` (entrada escalonada, despliegue con `::details-content`, signo + que queda en menos). Las garantías del hero usan `app-palomita [repetir]` (se retraza cada 6 s).
@@ -17,7 +56,8 @@
 - El marco del catálogo es una hornacina en arco (`.nicho` en `catalogo.page.scss`): foco arriba, piso, sombra de contacto y pespunte. `--tono` es el color de la prenda (o el de la variante elegida) y tiñe pared, pespunte y sombra. Las gorras se bajan 11 % para apoyarse en el piso.
 
 ## Color en las tarjetas (2026-12-29)
-- El primer color de una tarjeta podía tardar varios segundos: la prenda esperaba detrás de las demás en la cola del worker. Ahora `colorear.ts` tiene un segundo worker reservado para la prenda que se toca (de ~3,3 s a ~1,6 s; los colores siguientes, ~0,3 s).
+- **Colores inmediatos (2026-12-31):** cada prenda está pintada de antemano en todos sus colores (`public/variantes/`, 576 AVIF, 23 MB; normal y `-p3`). Cambiar de color pasó de 0,5–1,9 s a 15–90 ms, sin fundido (medido en local). La tarjeta descarga sus colores al quedar a la vista (`utils/variantes.ts`); si falta un archivo o no hay AVIF, se pinta en el navegador como antes. **Después de tocar fotos, mapas, colores, capas o `colorear.ts`/`logos.ts`/`p3.ts`: `node scripts/generar_variantes.mjs`** (todas, ~4,5 min); `tests/variantes.spec.ts` avisa si se olvida.
+- Icono de la pestaña: `public/favicon.svg` (logo de la empresa redibujado del catálogo PDF: «Uni» y el botón como +), con `favicon.ico` y `apple-touch-icon.png` sacados de él.
 
 ## Pantalla de bienvenida (2026-12-29)
 - Idea: las curvas del fondo son hilos de bordado. Todo vive en `components/bienvenida/`.
@@ -32,7 +72,7 @@
 - Letra de menú, botón, datos y rótulos: Bricolage Grotesque (`--grotesca`, solo aquí). Ya no hay «Cómo cotizar», «desplázate», tarjetas de datos ni `app-letras`.
 
 ## Un solo backend, Spring Boot 3.5.16 y pruebas (2026-12-29)
-- Había dos copias del backend y el `.jar` salía de la vieja, sin la seguridad. Ahora solo vale `catalogo-camisas/backend/`; la vieja quedó como `backend-viejo/` fuera del repositorio (respaldo: tiene la configuración local anterior; se puede borrar).
+- Había dos copias del backend y el `.jar` salía de la vieja, sin la seguridad. Ahora solo vale `catalogo-camisas/backend/`; la vieja (`backend-viejo/`) se envió a la Papelera el 2026-12-30.
 - Maven ya no hace falta instalarlo: `mvnw.cmd` lo descarga. Compilar y probar, desde `backend/`: `.\mvnw.cmd clean verify`.
 - Spring Boot 3.5.0 → 3.5.16 y OpenPDF 1.3.43 → 1.3.45.
 - `SeguridadTest` (11 pruebas por HTTP con un PostgreSQL temporal; no toca Neon): sesión del equipo, bloqueo por clave, límites, códigos de un solo uso, datos cifrados, correo con PDF, CORS, tamaños y cabeceras.
@@ -45,24 +85,28 @@
 - Catálogo: tarjetas en 3 columnas en escritorio (mínimo 308 px, para que las muestras de 44×44 px quepan en una fila).
 - Animaciones: interfaz ≤ 300 ms (cajones ≤ 500; la entrada de la bienvenida llega a 1,1 s), `--ease-salida`, solo `transform`/`opacity` (más cambios de color cortos), `:hover` solo con ratón, `scale(0.97)` al pulsar. Las tarjetas entran solo al cargar (`.resultados.cargado`). Se quitaron: prenda flotando en tarjetas y ficha, destello al cambiar de color, persiana del hero. Se conservan a propósito: titular escrito, contadores, cinta y sol (las letras flotando de la bienvenida se quitaron el 2026-12-29; la prenda de la bienvenida sí levita).
 - **Colores Display-P3** (`utils/p3.ts`): solo si `(color-gamut: p3)` y hay lienzo `display-p3`; en sRGB la salida es byte a byte la de antes. Lo pintado (zonas y botones a juego) se escribe con los mismos números como P3; lo demás se convierte de sRGB a P3. Las muestras de color usan la clase `muestra` con `--muestra` (hex) y `--muestra-p3`. La verificación de manchas lee lo pintado en `display-p3` y lo conservado en sRGB. Probar con `chromium --force-color-profile=display-p3-d65`.
-- El trazo de los iconos de «Cómo cotizar» sigue (se dibuja una vez al entrar en pantalla; sus reglas están en `styles.scss`).
-- La prueba e2e «los colores del catálogo cambian la prenda» falla en la corrida completa en paralelo (también con el código anterior) y pasa sola: el primer color tarda ~4 s con el servidor de desarrollo.
+- Arreglos del celular (2026-12-31): los 5 de `docs/auditoria-celular-2026-12-31.md`. Campos de 16 px en pantallas táctiles (`styles.scss`); errores con `aria-invalid`, unidos a su campo y con foco en el primero; en la ficha, «Agregar al carrito» va en una barra fija abajo (`.compra-fija`, hasta 860 px).
+- Portada del catálogo (2026-12-31): `components/caja-polos/`, dos polos de la misma tela salen juntas de una caja (nunca pasan de su ancho; la madera del gancho solo se ve dentro del cuello, trazado en `cuello`), se detienen y flotan (solo CSS; espera a que se cierre la bienvenida). Se cambian en `PRENDAS`; la tela y los porcentajes salen de sus datos. Conviene elegir prendas sin maniquí ni logo de cliente. Reemplaza la prenda destacada que rotaba con el sol.
+- Carteles (2026-12-31): franja oscura entre la cinta y los modelos, `components/carteles/`; prendas, fondos y letras se cambian en `CARTELES`. Los datos (colores, bordados) salen del catálogo, sin precios ni ofertas. Único lugar con peso 800. Al pasar el cursor crecen la prenda y las letras. Por el fondo corre un hilo de oro (`HILO` y `.oro`): tres trazos en vez de desenfoque, y solo con la sección en pantalla.
+- Escena de las prendas (`app-escenario`, 2026-12-31, referencias del usuario): en la tarjeta y en la ficha cada prenda flota ladeada entre dos cilindros de luz con un aro que la rodea; las gorras, entre dos bloques con esferas doradas (`forma="bloques"`); se probó un fondo negro con humo y el usuario prefirió los bloques. El telón sigue saliendo del color de la prenda; fotos, colores y logos no se tocan. Todo con degradados, sin `filter: blur`.
+- Camisas asomadas por las orillas (`.orilla` y `.asoman`, `catalogo.page`; 2026-12-31): doce polos distintas (`asomadas`) salen a medias de los márgenes izquierdo y derecho a lo largo de «Modelos» (botones, una manga y parte del cuerpo; el resto lo corta la orilla). Al llegar, el margen está vacío un momento; cada una sale de su orilla ya inclinada 30° hacia adentro y ahí se queda (`appAlVer`), sin ciclo ni giro en 3D y solo enseñan el frente, nunca la espalda. Por debajo de 1100 px no hay margen y se asoman sobre el título de cada sección. El usuario **no** quiso el giro dentro de las tarjetas: se quedan con una sola vista. Los filtros se guardan al bajar y vuelven al subir (`.guardados`). Los rótulos de sección van sin puntada debajo.
+- El trazo de los iconos de «Cómo cotizar» sigue (se dibuja una vez al entrar en pantalla; sus reglas están en `styles.scss`). Se probó un hilo cosido con el scroll y el usuario prefirió volver a esta versión (2026-12-31).
 
 ## Qué es el proyecto
 - `catalogo-camisas/`: frontend Angular (catálogo, ficha de producto con cotización, clientes). Servidor de desarrollo: `npx ng serve --port 4201` (en `.claude/launch.json` se llama `catalogo`).
 - `catalogo-camisas/backend/` (dentro del repositorio; el único que se usa): Spring Boot + PostgreSQL (Neon). API en `/api` (puerto 8080).
 - Fuente de las prendas: `catalogo-camisas/docs/catalogo-2024.pdf` (77 páginas, todas imágenes de 1080×1080, sin texto).
 
-## Contenido del catálogo PDF (76 prendas + portada)
+## Contenido del catálogo PDF (78 prendas + portada; detalle en `docs/inventario/inventario-catalogo.md`)
 | Sección | Prendas | Estado en la web |
 |---|---|---|
 | 1. Camisas y playeras | 19 (15 polos + 4 camisas Oxford: Taurus, Elegant, Imperial, Vermun) | **HECHO** (15 polos + 4 camisas Oxford) |
-| 2. Equipo de trabajo | 14 (overoles, camisolas, batas, chalecos de seguridad, pantalones, filipina Odevalo) | pendiente |
+| 2. Equipo de trabajo | 14 (overoles, camisolas, batas, chalecos de seguridad, pantalones, filipina Odevalo) | **HECHO** |
 | 3. Equipo alimenticio | 4 (Baki, Premon, Service, Simter; páginas 36 a 39) | **HECHO** |
-| 4. Chamarras, chalecos y gorras | 16 (12 chamarras, 3 chalecos, gorras Moun/Albein/Gerou) | pendiente |
+| 4. Chamarras, chalecos y gorras | 18 (12 chamarras, 3 chalecos y 3 gorras: Moun, Albein, Gerou) | **HECHO** |
 | 5. Prendas escolares y sudaderas | 23 (incluye los polos Payis y Stuk) | 2 polos hechos; 21 pendientes |
 
-En la web hay 25 prendas: 17 polos + 4 camisas Oxford + 4 de equipo alimenticio. Faltan 51 del catálogo PDF (secciones 2, 4 y 5).
+En la web hay 57 prendas: 17 polos, 4 camisas Oxford, 15 chamarras y chalecos, 14 de equipo de trabajo, 4 de equipo alimenticio y 3 gorras. Faltan 21 (sudaderas y prendas escolares). Las cifras de la página y de las pruebas salen de `PRODUCTOS`.
 
 ## Botón Cotizar (2026-12-18)
 - Siempre está habilitado (solo se desactiva mientras envía). Si faltan datos no abre la confirmación: avisa en el cuadro negro qué falta («Faltan datos para cotizar: talla, nombre, correo, dirección.») y lleva a la pantalla el primer campo con error, porque antes los errores quedaban fuera de la vista y parecía que el botón no hacía nada.
@@ -70,7 +114,7 @@ En la web hay 25 prendas: 17 polos + 4 camisas Oxford + 4 de equipo alimenticio.
 
 ## Seguridad (2026-12-28)
 Fase 1 de `docs/plan-seguridad.md`.
-- Correo de prueba apagado por defecto (`app.correo-prueba` y `app.correo-servicio` ya no traen dirección). Para probar en local hay que poner `app.correo-prueba=` y `app.correo-servicio=` en `backend/config/application-local.properties`; sin la primera, el código de acceso llega al cliente real.
+- Correo de prueba apagado por defecto (`app.correo-prueba` y `app.correo-servicio` ya no traen dirección). Para probar en local hay que poner `app.correo-prueba=` y `app.correo-servicio=` en `~/.uni-mas/claves.properties`; sin la primera, el código de acceso llega al cliente real.
 - El frontend toma `API` y `CORREO_PRUEBA` de `src/environments/` (producción: `/api` y sin correo de prueba).
 - Códigos de «mis cotizaciones»: 1 por minuto y 5 por hora por correo, aunque se agoten los intentos.
 - Límite por IP (`LimitePeticiones`): 10 pedidos/h, 5 códigos/h, 30 consultas/h y 10 fallos de clave/15 min; responde 429 con `Retry-After`. En memoria; detrás de un proxy, configurar `server.forward-headers-strategy` o todos comparten la IP del proxy.
@@ -97,7 +141,7 @@ Fase 2 (2026-12-28).
 - La página de desarrollo muestra a dónde llega (`correoPrueba` en `src/environments/environment.ts`, debe coincidir con el del servidor); reemplazó a `CORREO_SERVICIO`, que solo se usaba para ese texto.
 - Verificado con un servidor SMTP falso: con el correo de prueba el único destinatario es esa dirección; sin él, cliente + copia al servicio.
 - La API devuelve `correoEnviado` (falso si se guardó pero el correo no salió) y la página lo dice: aviso rojo «Cotización guardada, pero el correo no se pudo enviar» en lugar de afirmar que se envió. Los errores de red o del servidor también salen en un aviso (cuadro negro, texto rojo) y bajo el formulario.
-- **Pendiente para que el correo salga de verdad**: en `backend/config/application-local.properties` el SMTP trae `spring.mail.password=PEGA_AQUI_LA_CLAVE_DE_APLICACION`. Hay que pegar la clave de aplicación de Gmail de la cuenta que envía (`spring.mail.username`). Sin ella el pedido se guarda y el log avisa que no se pudo enviar.
+- La clave de aplicación de Gmail ya está puesta en `~/.uni-mas/claves.properties`; falta comprobar un envío real.
 
 ## Correo de la solicitud (2026-12-18)
 - Va al administrador (no al cliente): asunto «Solicitud de cotización» (o «de pedido»), saludo «Hola, <app.admin-nombre>:» (`NOMBRE_ADMIN`, por defecto «Equipo de servicio»), datos del cliente (nombre y dirección de envío), PDF adjunto y firma con el nombre del cliente. `Reply-To` = correo del cliente. Destino: `app.correo-prueba` si existe; si no, `app.correo-servicio`. Ya no se manda copia al cliente.
@@ -195,7 +239,7 @@ Cada página/componente grande tiene su `.ts` (solo lógica), su `.html` (planti
 
 ## Camisas Oxford (sesión 2026-12-17)
 - Prendas: Camisa Taurus, Elegant, Imperial y Vermun (`camisa-taurus`, etc.), unisex, categoría `Camisas`, chip y sección «Camisas Oxford» en el catálogo. Sin precio ("por cotizar"). Páginas 17 a 20 del PDF.
-- Qué cambia de color (zona `cuerpo`): toda la tela de Taurus, Elegant y Vermun; en Imperial solo los paneles **negros** (cuerpo, cuello y puños). Se conservan: interior marino del cuello (Elegant, Vermun), bordado (Taurus, Vermun), botones blancos (Elegant, Vermun) y, en Imperial, el canesú blanco y los paneles rojos. Los botones de Taurus (blanco/blanco) e Imperial (negro/negro) se pintan con la tela.
+- Qué cambia de color (zona `cuerpo`): toda la tela de Taurus, Elegant y Vermun; en Imperial solo los paneles **negros** (cuerpo, cuello y puños). Se conservan: interior marino del cuello (solo Vermun; el de Elegant toma el color elegido desde 2026-12-30, `scripts/retocar_cuello_elegant.py`), bordado (Taurus, Vermun), botones blancos (Elegant, Vermun) y, en Imperial, el canesú blanco y los paneles rojos. Los botones de Taurus (blanco/blanco) e Imperial (negro/negro) se pintan con la tela.
 - Imperial no ofrece el color Negro (es la prenda de fábrica). El catálogo dice «manga larga» en las 4, pero Imperial en la foto es de manga corta: la ficha dice manga corta.
 - Taurus: rembg dejó trozos de fondo (lila y azul) entre las mangas y el cuerpo; Elegant, una tira clara. Se quitan en `recortar_camisas.py` (`QUITAR_AZULADO`).
 - Archivos nuevos: `scripts/recortar_camisas.py`, `scripts/generar_mascaras_camisas.py`, `scripts/auditar-camisas.mjs` (puerto con `PUERTO=4201`, por defecto 4201); imágenes en `public/camisas/`, `camisas-recorte/` (png + webp sin pérdida), `camisas-mascaras/`.
@@ -240,12 +284,12 @@ Resultado actual: manchas 358 comprobaciones, 0 fallas; transiciones de color 30
 ## Base de datos (Neon)
 - Proyecto `Lavanderia_app` (id `super-darkness-33250964`), base `neondb`. Es el único proyecto de la cuenta y contiene las tablas del catálogo.
 - Ya se insertaron las 4 prendas (4 modelos, 2 materiales nuevos, colores, 18 tallas e imágenes). Total: 21 productos, 1 pedido, 2 clientes. Precios vacíos.
-- Para correr el backend contra Neon (usa `backend/config/application-local.properties`, que no se sube a git):
+- Para correr el backend contra Neon (usa `~/.uni-mas/claves.properties`, fuera del proyecto):
 ```
 cd backend
-java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local --spring.config.additional-location=file:./config/ --spring.sql.init.mode=never --spring.jpa.hibernate.ddl-auto=none --server.port=8080
+java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local
 ```
-  Los dos `--spring...` de `sql.init` y `ddl-auto` evitan que el arranque toque la base.
+  El perfil local ya evita que el arranque cambie tablas o cargue datos.
 - El `.jar` se genera con `.\mvnw.cmd clean verify` y ya trae el `data.sql` con las 28 prendas.
 
 ## Pendiente / decisiones abiertas
@@ -256,7 +300,7 @@ java -jar target/catalogo-0.0.1.jar --spring.profiles.active=local --spring.conf
 - **Precios reales** de todas las prendas (los de los polos en `data.sql` son de ejemplo).
 - **Cotización real** de punta a punta sin probar: crea pedido y cliente y manda correo.
 - Texto del panel de bienvenida (`welcome-panel.component.ts`) solo habla de polos.
-- Siguen 51 prendas del catálogo: Equipo de trabajo (14), Chamarras, chalecos y gorras (16) y Prendas escolares (21).
+- Siguen 21 prendas del catálogo: sudaderas y prendas escolares.
 
 ## Recomendación para la siguiente sección
 Mismo método que el de equipo alimenticio: recortar con `rembg` (vigilar mangas y piezas separadas que se pierden), máscara por zonas, revisar a mano, auditar y cargar en Neon con una transacción (`ON CONFLICT DO NOTHING`).

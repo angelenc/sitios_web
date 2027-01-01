@@ -19,7 +19,7 @@ for (const s of slugs) {
     await page.waitForFunction(() => {
       const a = document.querySelector('.escena img.atras');
       const f = document.querySelector('.escena img.frente');
-      return a?.getAttribute('src')?.startsWith('blob:') && !f?.getAttribute('src') && a.complete;
+      return a?.getAttribute('src')?.includes('/variantes/') && !f?.getAttribute('src') && a.complete;
     }, null, { timeout: 20000 });
     await page.waitForTimeout(120);
     await prenda.screenshot({ path: dir + s + '_' + c + '.png' });

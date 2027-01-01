@@ -354,11 +354,28 @@ textarea:focus-visible {
 }
 .error {
   color: #a33a1c;
-  font-size: var(--t-xs);
+  font-size: var(--t-s);
   margin: 0.3rem 0 0;
 }
+:is(input, textarea, select)[aria-invalid='true'] {
+  border-color: #a33a1c;
+}
+/* Safari en iPhone acerca la página al tocar un campo de menos de 16 px; con !important porque cada página fija el suyo */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem !important;
+  }
+}
+/* La barra fija de compra de la ficha no tapa el final del pie */
+@media (max-width: 860px) {
+  body:has(.compra-fija) .pie {
+    padding-bottom: 7rem;
+  }
+}
 
-/* Rótulo de sección del catálogo, con puntada debajo */
+/* Rótulo de sección del catálogo */
 .etiqueta-seccion {
   font-family: var(--sans);
   font-size: var(--t-xs);
@@ -366,14 +383,6 @@ textarea:focus-visible {
   text-transform: uppercase;
   color: var(--tinta-3);
   margin: 0 0 1.5rem;
-}
-/* Subrayado en puntada bajo cada rótulo de sección */
-.etiqueta-seccion::after {
-  content: '';
-  display: block;
-  width: 56px;
-  margin-top: 0.65rem;
-  border-top: 2px dashed var(--acento);
 }
 
 /* Predeterminado: círculo partido que sugiere "los colores de fábrica" */
@@ -470,12 +479,12 @@ app-root:empty::after {
   border-radius: 50%;
   --sombra: color-mix(in oklab, var(--tono) 28%, #0d0708);
   background: radial-gradient(
-    closest-side,
+    closest-side in srgb,
     color-mix(in srgb, var(--sombra) 74%, transparent),
     color-mix(in srgb, var(--sombra) 62%, transparent) 22%,
     color-mix(in srgb, var(--sombra) 42%, transparent) 44%,
     color-mix(in srgb, var(--sombra) 21%, transparent) 66%,
     color-mix(in srgb, var(--sombra) 7%, transparent) 85%,
-    transparent
+    color-mix(in srgb, var(--sombra) 0%, transparent)
   );
 }

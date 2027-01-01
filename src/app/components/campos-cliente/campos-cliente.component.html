@@ -3,7 +3,7 @@
     <label class="campo">
       <span>{{ c.etiqueta }}</span>
       @if (c.area) {
-        <textarea [formControlName]="c.clave" rows="2" [attr.maxlength]="c.maximo" [attr.autocomplete]="c.autocomplete"></textarea>
+        <textarea [formControlName]="c.clave" rows="2" [attr.maxlength]="c.maximo" [attr.autocomplete]="c.autocomplete" [attr.aria-invalid]="!!error(c)" [attr.aria-describedby]="error(c) ? 'error-' + c.clave : null"></textarea>
       } @else {
         <input
           [formControlName]="c.clave"
@@ -11,11 +11,13 @@
           [attr.maxlength]="c.maximo"
           [attr.autocomplete]="c.autocomplete"
           [attr.inputmode]="c.clave === 'correo' ? 'email' : null"
+          [attr.aria-invalid]="!!error(c)"
+          [attr.aria-describedby]="error(c) ? 'error-' + c.clave : null"
         />
       }
       <small class="contador">{{ largo(c.clave) }}/{{ c.maximo }}</small>
       @if (error(c); as mensaje) {
-        <small class="error">{{ mensaje }}</small>
+        <small class="error" [id]="'error-' + c.clave">{{ mensaje }}</small>
       }
     </label>
   }

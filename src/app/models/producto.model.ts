@@ -1,6 +1,17 @@
-export type Corte = 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | 'mandil' | 'gorra';
+export type Corte =
+  | 'camiseta' | 'polo' | 'camisa' | 'filipina' | 'delantal' | 'mandil' | 'gorra'
+  | 'chamarra' | 'chaleco' | 'overol' | 'camisola' | 'bata' | 'pantalon';
 
-export type Categoria = 'Polos' | 'Camisas' | 'Equipo alimenticio' | 'Gorras';
+/** Las secciones del catálogo, en el orden en que se muestran. Una sección nueva se agrega solo aquí. */
+export const SECCIONES = [
+  { categoria: 'Polos', titulo: 'Playeras polo', resumen: 'polos' },
+  { categoria: 'Camisas', titulo: 'Camisas Oxford', resumen: 'camisas' },
+  { categoria: 'Chamarras y chalecos', titulo: 'Chamarras y chalecos', resumen: 'chamarras y chalecos' },
+  { categoria: 'Equipo de trabajo', titulo: 'Equipo de trabajo', resumen: 'de trabajo' },
+  { categoria: 'Equipo alimenticio', titulo: 'Equipo alimenticio', resumen: 'de cocina' },
+  { categoria: 'Gorras', titulo: 'Gorras', resumen: 'gorras' },
+] as const;
+export type Categoria = (typeof SECCIONES)[number]['categoria'];
 
 /** Nombre del tipo de prenda en la ficha del producto. */
 export const TIPO_CORTE: Readonly<Record<Corte, string>> = {
@@ -11,6 +22,12 @@ export const TIPO_CORTE: Readonly<Record<Corte, string>> = {
   delantal: 'Delantal',
   mandil: 'Mandil completo',
   gorra: 'Gorra',
+  chamarra: 'Chamarra',
+  chaleco: 'Chaleco',
+  overol: 'Overol',
+  camisola: 'Camisola',
+  bata: 'Bata',
+  pantalon: 'Pantalón',
 };
 
 export interface ColorProducto {
@@ -49,6 +66,8 @@ export interface Producto {
   material: string;
   descripcion: string;
   etiqueta?: string;
+  /** Bordados incluidos en el precio; sin valor, 1. */
+  bordados?: number;
   palabrasClave: string;
   /** Foto original del catálogo UNI+ 2024 (recorte de la página). */
   foto: string;
@@ -58,7 +77,7 @@ export interface Producto {
   capas?: readonly CapaPrenda[];
   /** Colores de fábrica de la prenda (hasta 3, el principal primero): los muestra el botón «Predeterminado». */
   originales?: readonly string[];
-  /** Todas son unisex: las de hombre (28 a 48) y las de mujer (XCH a XXXG), como en el catálogo. Ver utils/tallas.ts. */
+  /** Todas son unisex: las de hombre (28 a 48) y las de mujer (XCH a XXXG), como en el catálogo. Vacía en las gorras, que no llevan talla. Ver utils/tallas.ts. */
   tallas: string[];
   colores: ColorProducto[];
 }

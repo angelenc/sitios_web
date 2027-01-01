@@ -1,6 +1,6 @@
 # Modelo de encriptación de datos — Uni +
 
-Fecha: 2026-12-29. Protege la base de datos y, sobre todo, los correos que los clientes escriben en «Clientes», en la ficha y en el carrito. **Estado: diseño. La versión 1 ya funciona; la versión 2 está probada fuera del proyecto y aún no se implementa.** Este archivo no contiene claves ni datos de clientes.
+Fecha: 2026-12-29. Protege la base de datos y, sobre todo, los correos que los clientes escriben en «Clientes», en la ficha y en el carrito. **Estado (2026-12-30): versión 2 programada y probada; falta migrar la base real, que sigue en versión 1.** Este archivo no contiene claves ni datos de clientes.
 
 Rutas de Java relativas a `backend/src/main/java/com/uni/catalogo/`.
 
@@ -17,7 +17,7 @@ Rutas de Java relativas a `backend/src/main/java/com/uni/catalogo/`.
 | Correo | `cliente.correo` | Alto: identifica a la persona y abre su historial |
 | Nombre y dirección | `cliente.nombre`, `cliente.direccion` | Alto |
 | Código de acceso de 6 dígitos | Memoria del servidor, 10 minutos | Alto |
-| Clave maestra, clave de la base, del correo y del equipo | `backend/config/application-local.properties` | Crítico |
+| Clave maestra, clave de la base, del correo y del equipo | `~/.uni-mas/claves.properties`, fuera del proyecto y de OneDrive | Crítico |
 | Pedidos (prenda, talla, piezas, fecha) | `pedido` | Medio: sin nombre; solo apuntan al id del cliente |
 | Productos, tallas, colores | Resto de tablas | Público |
 
@@ -31,12 +31,12 @@ Comprobado el 2026-12-29. En la base real solo se leyeron conteos y formato, nun
 - El código de acceso sale de un generador seguro, vale 10 minutos, sirve una vez y admite 5 intentos. La respuesta no revela si un correo es cliente.
 - La conexión con la base va cifrada (`sslmode=require`).
 
-**Por mejorar**
+**Por mejorar** (así estaba el 2026-12-29). Resueltos el 2026-12-30: 1, 8, 9, 11 y 12. Los puntos 3 a 7 quedan resueltos al migrar. El 10 tiene su SQL listo (`backend/sql/usuario-app.sql`), sin aplicar.
 
 | # | Hueco | Riesgo | Prioridad |
 |---|---|---|---|
 | 1 | El archivo con la clave maestra y la contraseña de la base está dentro de una carpeta de **OneDrive** | Las dos llaves pueden estar copiadas en la nube, juntas. Es lo único que hace falta para leer todo | **Alta** |
-| 2 | `backend-viejo/config/` guarda otra copia de la configuración | Lo mismo, y olvidada | **Alta** |
+| 2 | ~~`backend-viejo/config/` guarda otra copia de la configuración~~ Carpeta enviada a la Papelera el 2026-12-30 | Falta vaciar la Papelera del equipo y la de OneDrive | Media |
 | 3 | El mismo texto da siempre el mismo cifrado | Quien vea la base sabe qué filas tienen datos iguales | Media |
 | 4 | Una sola clave, sin identificador | No se puede cambiar sin detener y volver a cifrar todo | Media |
 | 5 | El cifrado no sabe a qué campo pertenece | Quien pueda escribir en la base puede pasar un correo cifrado al campo de dirección, y se aceptaría | Media |
@@ -156,6 +156,8 @@ Cambios en el proyecto: `Cifrador` (v2, sin dejar de leer v1), un convertidor po
 
 ## 7. Cómo pasar de v1 a v2 sin perder datos
 
+**Hoy:** respaldar (paso 1) y arrancar una vez con `--app.cifrado.migrar=true`. `Arranque` hace los pasos 2 y 4 a 7 en una sola transacción. El índice queda único, pero admite vacío para los clientes que cancelan sus datos. El mismo comando sirve para cambiar de clave. Los pasos se conservan como explicación.
+
 1. Respaldar: rama en Neon y copia de `app.cifrado.clave` fuera del equipo.
 2. Agregar `correo_indice varchar(64)`, vacía por ahora.
 3. Desplegar el `Cifrador` que **lee v1 y v2** y escribe v2.
@@ -187,7 +189,7 @@ Cambios en el proyecto: `Cifrador` (v2, sin dejar de leer v1), un convertidor po
 
 ## 10. Orden de trabajo
 
-- **Fase A, hoy, sin programar:** sacar las claves de OneDrive, borrar `backend-viejo/`, respaldar la clave maestra. Si la carpeta ya se sincronizó, cambiar además las contraseñas de la base y del correo.
+- **Fase A:** claves fuera de OneDrive (hecho). Falta: vaciar la Papelera (ahí está `backend-viejo/`), respaldar la clave maestra. Si la carpeta ya se sincronizó, cambiar además las contraseñas de la base y del correo.
 - **Fase B, antes de publicar:** HTTPS, `verify-full`, STARTTLS obligatorio, correo en minúsculas, registros sin datos.
 - **Fase C:** cifrado v2, índice, migración y pruebas.
 - **Fase D:** usuario de permisos mínimos, borrado de clientes, primer cambio de clave de práctica.

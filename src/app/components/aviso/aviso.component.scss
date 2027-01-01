@@ -6,6 +6,12 @@
   justify-content: center;
   pointer-events: none;
 }
+/* En celular los errores salen arriba: abajo tapaban el mensaje del siguiente campo */
+@media (max-width: 760px) {
+  :host:has(.error) {
+    inset: 5.75rem 0 auto;
+  }
+}
 .aviso {
   display: inline-flex;
   align-items: center;

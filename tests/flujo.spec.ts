@@ -1,14 +1,32 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SEPARACION, corriente } from '../src/app/components/bienvenida/fondo-hilos/corriente';
+import { PRODUCTOS } from '../src/app/data/productos.data';
+import type { Categoria } from '../src/app/models/producto.model';
 
 const tarjeta = (page: Page, nombre: string): Locator =>
   page.locator('article.tarjeta').filter({ hasText: nombre });
 
+// Las cifras salen de los datos: al agregar o quitar prendas cambian solas
+const TOTAL = PRODUCTOS.length;
+const cuantas = (c: Categoria) => PRODUCTOS.filter((p) => p.categoria === c).length;
+const POLOS = cuantas('Polos');
+const CAMISAS = cuantas('Camisas');
+const ALIMENTICIO = cuantas('Equipo alimenticio');
+const GORRAS = cuantas('Gorras');
+
 const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' });
+
+/** Agrega la prenda abierta al carrito, donde están los datos del cliente y «Cotizar». */
+async function alCarrito(page: Page) {
+  await page.getByRole('button', { name: 'Agregar al carrito' }).click();
+  await expect(page).toHaveURL(/\/carrito$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu carrito' })).toBeVisible();
+}
 
 async function llenarCotizacion(page: Page, nombre: string) {
   await page.locator('.talla span', { hasText: /^40$/ }).click();
   await expect(page.getByRole('radio', { name: '40', exact: true })).toBeChecked();
+  await alCarrito(page);
   await page.getByLabel('Nombre completo').fill(nombre);
   await page.getByLabel('Correo').fill('maryjojosil@gmail.com');
   await page.getByLabel('Dirección de envío').fill('Calle Falsa 123, Col. Centro');
@@ -27,11 +45,14 @@ async function entrarAlEquipo(page: Page) {
 test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('uni-bienvenida', '1')));
 
 test.describe('Catálogo', () => {
-  test('muestra las 28 prendas (17 polos, 4 camisas Oxford, 4 de equipo alimenticio y 3 gorras) con el color inicial', async ({ page }) => {
+  test(`muestra las ${TOTAL} prendas (${POLOS} polos, ${CAMISAS} camisas Oxford, ${ALIMENTICIO} de equipo alimenticio y ${GORRAS} gorras) con el color inicial`, async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Vestir bien a tu equipo');
-    await expect(page.locator('article.tarjeta')).toHaveCount(28);
+    await expect(page.locator('article.tarjeta')).toHaveCount(TOTAL);
+    await expect(page.locator('.cabecera-resultados .conteo')).toHaveText(`${TOTAL} prendas`);
     const foto = tarjeta(page, 'Playera Polo Trimen').getByRole('img', { name: 'Playera Polo Trimen' });
+    // la foto se carga al acercarse
+    await tarjeta(page, 'Playera Polo Trimen').scrollIntoViewIfNeeded();
     await expect(foto).toBeVisible();
     await expect(foto).toHaveAttribute('src', '/polos-recorte/trimen.webp');
   });
@@ -51,8 +72,7 @@ test.describe('Catálogo', () => {
       await opcion.click();
       await expect(opcion).toHaveAttribute('aria-pressed', 'true');
       await expect(card.locator('.colores button[aria-pressed="true"]')).toHaveCount(1);
-      // El primer color mide la prenda: ~1,6 s, y varios más con todas las pruebas corriendo a la vez
-      await expect(foto).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+      await expect(foto).toHaveAttribute('src', /^\/variantes\/.+\.avif$/);
       // La variante nueva entra con un fundido: se espera a que reemplace a la anterior
       await expect.poll(() => foto.getAttribute('src')).not.toBe(previa);
       previa = await foto.getAttribute('src');
@@ -67,8 +87,8 @@ test.describe('Catálogo', () => {
   test('búsqueda "camisa polo" muestra todas las playeras', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('searchbox').fill('camisa polo');
-    await expect(page.locator('article.tarjeta')).toHaveCount(17);
-    await expect(page.getByText('17 prendas')).toBeVisible();
+    await expect(page.locator('article.tarjeta')).toHaveCount(POLOS);
+    await expect(page.getByText(`${POLOS} prendas`)).toBeVisible();
   });
 
   test('búsqueda por tela encuentra solo las dry fit', async ({ page }) => {
@@ -84,7 +104,7 @@ test.describe('Catálogo', () => {
     await page.getByRole('searchbox').fill('zapatos');
     await expect(page.getByText('No encontramos prendas')).toBeVisible();
     await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(28);
+    await expect(page.locator('article.tarjeta')).toHaveCount(TOTAL);
     await expect(page.getByRole('searchbox')).toHaveValue('');
   });
 
@@ -92,13 +112,13 @@ test.describe('Catálogo', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Polos', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Polos', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+    await expect(page.locator('article.tarjeta')).toHaveCount(POLOS);
   });
 
-  test('las 28 prendas muestran las tallas de hombre y de mujer del catálogo impreso', async ({ page }) => {
+  test(`las ${TOTAL - GORRAS} prendas con talla muestran las de hombre y de mujer del catálogo impreso`, async ({ page }) => {
     await page.goto('/');
     const guias = page.locator('article.tarjeta app-guia-tallas');
-    await expect(guias).toHaveCount(28);
+    await expect(guias).toHaveCount(TOTAL - GORRAS);
     for (const texto of await guias.allTextContents()) {
       expect(texto.replace(/\s+/g, ' ')).toMatch(/hombre ?desde la 28 hasta la 48.*mujer ?desde XCH hasta XXXG/);
     }
@@ -116,6 +136,7 @@ test.describe('Catálogo', () => {
     });
     await page.goto('/producto/polo-storm');
     await page.getByRole('radiogroup', { name: 'Talla de mujer' }).getByText('XXG', { exact: true }).click();
+    await alCarrito(page);
     await page.getByLabel('Nombre completo').fill('Cliente Tallas');
     await page.getByLabel('Correo').fill('tallas@correo.example');
     await page.getByLabel('Dirección').fill('Calle Uno 123, Centro');
@@ -180,7 +201,7 @@ test.describe('Vitrina de las tarjetas', () => {
     const elemento = await flota.elementHandle();
     const antes = await flota.evaluate((el) => Number(el.getAnimations()[0].currentTime));
     await card.getByRole('button', { name: 'Rojo', exact: true }).click();
-    await expect(card.locator('img.atras')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+    await expect(card.locator('img.atras')).toHaveAttribute('src', /^\/variantes\/.+\.avif$/);
     expect(await flota.evaluate((el, previo) => el === previo, elemento)).toBe(true);
     expect(Number(await flota.evaluate((el) => el.getAnimations()[0].currentTime))).toBeGreaterThan(antes);
   });
@@ -219,7 +240,7 @@ test.describe('Preguntas y garantías', () => {
   test('una pregunta se abre con clic y con teclado y muestra su respuesta', async ({ page }) => {
     await page.goto('/');
     const pregunta = page.locator('#preguntas summary').filter({ hasText: '¿El bordado tiene costo extra?' });
-    const respuesta = page.getByText('No. Cada playera incluye un bordado.');
+    const respuesta = page.getByText('No. Cada prenda incluye un bordado.');
     await expect(respuesta).toBeHidden();
     await pregunta.click();
     await expect(respuesta).toBeVisible();
@@ -238,8 +259,10 @@ test.describe('Preguntas y garantías', () => {
 test.describe('Detalle y cotización', () => {
   test('no cotiza sin datos y muestra los errores', async ({ page }) => {
     await page.goto('/producto/polo-clintec');
+    await expect(page.getByLabel('Nombre completo')).toHaveCount(0);
+    await alCarrito(page);
     await page.getByRole('button', { name: 'Cotizar' }).click();
-    await expect(page.getByText('Elige una talla.')).toBeVisible();
+    await expect(page.getByText('Elige la talla de esta prenda.')).toBeVisible();
     await expect(page.getByText('Escribe tu nombre (mínimo 3 letras).')).toBeVisible();
     await expect(page.getByText('Escribe un correo válido.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -269,8 +292,8 @@ test.describe('Detalle y cotización', () => {
     await page.getByRole('button', { name: 'Cotizar' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Acepto y cotizar' }).click();
 
-    await expect(page.getByRole('status')).toContainText('Tu solicitud está en camino');
-    await expect(page.getByText(/COT-\d{4}/)).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('Tu solicitud está en camino', { timeout: 15_000 });
+    await expect(page.getByRole('status')).toContainText(/COT-\d{4}/);
     await expect(page.getByText(/Enviamos el correo a jonathansilvafajardo@gmail\.com \(correo de prueba\)/)).toBeVisible();
 
     await entrarAlEquipo(page);
@@ -283,7 +306,7 @@ test.describe('Detalle y cotización', () => {
     await page.goto('/producto/no-existe');
     await expect(page.getByText('No encontramos esa prenda.')).toBeVisible();
     await page.getByRole('link', { name: 'Volver al catálogo' }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(28);
+    await expect(page.locator('article.tarjeta')).toHaveCount(TOTAL);
   });
 });
 
@@ -338,10 +361,10 @@ test.describe('Panel del equipo (/equipo)', () => {
 });
 
 test.describe('Equipo alimenticio', () => {
-  test('el filtro muestra solo las 4 prendas y ninguna es un polo', async ({ page }) => {
+  test(`el filtro muestra solo las ${ALIMENTICIO} prendas y ninguna es un polo`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Equipo alimenticio', exact: true }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(4);
+    await expect(page.locator('article.tarjeta')).toHaveCount(ALIMENTICIO);
     await expect(page.getByRole('heading', { level: 2, name: 'Equipo alimenticio' })).toBeVisible();
     for (const nombre of ['Filipina Chef Baki', 'Delantal Premon', 'Mandil Completo Service', 'Mandil Completo Simter']) {
       await expect(tarjeta(page, nombre)).toBeVisible();
@@ -353,7 +376,7 @@ test.describe('Equipo alimenticio', () => {
     await page.getByRole('searchbox').fill('mandil');
     await expect(page.locator('article.tarjeta')).toHaveCount(2);
     await page.getByRole('searchbox').fill('camisa polo');
-    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+    await expect(page.locator('article.tarjeta')).toHaveCount(POLOS);
   });
 
   test('el detalle de la filipina muestra su recorte, los colores sin el de fábrica y ambas tablas de tallas', async ({ page }) => {
@@ -368,22 +391,33 @@ test.describe('Equipo alimenticio', () => {
 });
 
 test.describe('Gorras', () => {
-  test('el filtro muestra solo las 3 gorras, con su sección y sin polos', async ({ page }) => {
+  test(`el filtro muestra solo las ${GORRAS} gorras, con su sección y sin polos`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Gorras', exact: true }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(3);
+    await expect(page.locator('article.tarjeta')).toHaveCount(GORRAS);
     await expect(page.getByRole('heading', { level: 2, name: 'Gorras' })).toBeVisible();
     for (const nombre of ['Gorra Moun', 'Gorra Albein', 'Gorra Gerou']) {
       await expect(tarjeta(page, nombre)).toBeVisible();
     }
   });
 
-  test('la búsqueda "gorra" encuentra las 3 y "camisa polo" sigue dando solo los 17 polos', async ({ page }) => {
+  test(`la búsqueda "gorra" encuentra las ${GORRAS} y "camisa polo" sigue dando solo los ${POLOS} polos`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('searchbox').fill('gorra');
-    await expect(page.locator('article.tarjeta')).toHaveCount(3);
+    await expect(page.locator('article.tarjeta')).toHaveCount(GORRAS);
     await page.getByRole('searchbox').fill('camisa polo');
-    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+    await expect(page.locator('article.tarjeta')).toHaveCount(POLOS);
+  });
+
+  test('las gorras no piden talla, ni en la ficha ni en el carrito', async ({ page }) => {
+    await page.goto('/producto/gorra-moun');
+    await expect(page.getByRole('heading', { level: 1, name: 'Gorra Moun' })).toBeVisible();
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Agregar al carrito' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Gorra Moun' })).toBeVisible();
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Faltan datos para cotizar: nombre' })).toBeVisible();
   });
 
   test('el detalle de Gerou muestra su recorte, sin el negro de fábrica entre los colores', async ({ page }) => {
@@ -396,22 +430,22 @@ test.describe('Gorras', () => {
 });
 
 test.describe('Camisas Oxford', () => {
-  test('el filtro muestra solo las 4 camisas, con su sección y sin polos', async ({ page }) => {
+  test(`el filtro muestra solo las ${CAMISAS} camisas, con su sección y sin polos`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Camisas', exact: true }).click();
-    await expect(page.locator('article.tarjeta')).toHaveCount(4);
+    await expect(page.locator('article.tarjeta')).toHaveCount(CAMISAS);
     await expect(page.getByRole('heading', { level: 2, name: 'Camisas Oxford' })).toBeVisible();
     for (const nombre of ['Camisa Taurus', 'Camisa Elegant', 'Camisa Imperial', 'Camisa Vermun']) {
       await expect(tarjeta(page, nombre)).toBeVisible();
     }
   });
 
-  test('la búsqueda "oxford" encuentra las 4 camisas y "camisa polo" sigue dando solo los 17 polos', async ({ page }) => {
+  test(`la búsqueda "oxford" encuentra las ${CAMISAS} camisas y "camisa polo" sigue dando solo los ${POLOS} polos`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('searchbox').fill('oxford');
-    await expect(page.locator('article.tarjeta')).toHaveCount(4);
+    await expect(page.locator('article.tarjeta')).toHaveCount(CAMISAS);
     await page.getByRole('searchbox').fill('camisa polo');
-    await expect(page.locator('article.tarjeta')).toHaveCount(17);
+    await expect(page.locator('article.tarjeta')).toHaveCount(POLOS);
   });
 
   test('el detalle de Imperial muestra su recorte, los colores sin el negro de fábrica y ambas tablas de tallas', async ({ page }) => {
@@ -443,10 +477,9 @@ test.describe('Piezas por color', () => {
     await page.getByRole('button', { name: 'Quitar una pieza naranja', exact: true }).click();
     await expect(page.getByText('8 naranjas de 32')).toBeVisible();
     await expect(page.getByText('Asignadas 30 de 32 · faltan 2 por asignar')).toBeVisible();
-    await llenarCotizacion(page, 'Prueba Reparto');
-    await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
+    await page.getByRole('button', { name: 'Agregar al carrito' }).click();
     await expect(page.getByText('Reparte las 32 piezas entre los colores: faltan 2 por asignar.')).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page).toHaveURL(/polo-trimen$/);
   });
 
   test('con un solo color, el color elegido arriba se lleva todas las piezas', async ({ page }) => {
@@ -498,6 +531,8 @@ test.describe('Validación de nombre, correo y dirección', () => {
 
   test('el nombre solo admite letras con acentos y espacios, hasta 200', async ({ page }) => {
     await page.goto('/producto/polo-trimen');
+    await page.locator('.talla span', { hasText: /^40$/ }).click();
+    await alCarrito(page);
     const { nombre } = campos(page);
     await nombre.pressSequentially('Ana123 <>→José_Ñu!?');
     await expect(nombre).toHaveValue('Ana JoséÑu');
@@ -509,6 +544,8 @@ test.describe('Validación de nombre, correo y dirección', () => {
 
   test('el correo acepta punto, arroba, comillas y flechas, hasta 100, y rechaza otros símbolos', async ({ page }) => {
     await page.goto('/producto/polo-trimen');
+    await page.locator('.talla span', { hasText: /^40$/ }).click();
+    await alCarrito(page);
     const { correo } = campos(page);
     await correo.pressSequentially('"Ana Pérez" <ana.perez@correo.example>');
     // Las comillas, las flechas, el punto y la arroba se conservan
@@ -521,6 +558,8 @@ test.describe('Validación de nombre, correo y dirección', () => {
 
   test('la dirección admite hasta 500 caracteres', async ({ page }) => {
     await page.goto('/producto/polo-trimen');
+    await page.locator('.talla span', { hasText: /^40$/ }).click();
+    await alCarrito(page);
     const { direccion } = campos(page);
     await expect(direccion).toHaveAttribute('maxlength', '500');
     await direccion.fill('x'.repeat(600));
@@ -539,6 +578,7 @@ test.describe('Validación de nombre, correo y dirección', () => {
     });
     await page.goto('/producto/polo-trimen');
     await page.locator('.talla span', { hasText: /^40$/ }).click();
+    await alCarrito(page);
     await campos(page).nombre.fill('  Ana   María  ');
     await campos(page).correo.fill('"Ana" <ana@correo.example>');
     await campos(page).direccion.fill('  Calle Falsa 123, Col. Centro  ');
@@ -555,10 +595,11 @@ test.describe('Validación de nombre, correo y dirección', () => {
 
   test('un correo mal escrito muestra el error', async ({ page }) => {
     await page.goto('/producto/polo-trimen');
+    await page.locator('.talla span', { hasText: /^40$/ }).click();
+    await alCarrito(page);
     await campos(page).nombre.fill('Ana Pérez');
     await campos(page).correo.fill('ana@correo');
     await campos(page).direccion.fill('Calle Falsa 123, Col. Centro');
-    await page.locator('.talla span', { hasText: /^40$/ }).click();
     await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
     await expect(page.getByText('Escribe un correo válido.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -568,11 +609,17 @@ test.describe('Validación de nombre, correo y dirección', () => {
 test('en la ficha cada lado se desliza por separado según dónde esté el cursor', async ({ page, isMobile }) => {
   test.skip(isMobile, 'en el celular es una sola columna');
   await page.goto('/producto/polo-trimen');
+  await page.waitForLoadState('networkidle'); // un giro de rueda antes de que cargue la ficha se pierde
   const lados = () => page.evaluate(() => ['.galeria', '.info'].map((l) => Math.round(document.querySelector(l)!.scrollTop)));
-  await page.locator('.info').hover();
+  // Con el ratón directo: hover() puede desplazar la página antes de apuntar
+  const apuntar = async (lado: string) => {
+    const c = (await page.locator(lado).boundingBox())!;
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  };
+  await apuntar('.info');
   await page.mouse.wheel(0, 300);
   await expect.poll(lados).toEqual([0, 300]);
-  await page.locator('.galeria').hover();
+  await apuntar('.galeria');
   await page.mouse.wheel(0, 60);
   await expect.poll(lados).toEqual([60, 300]);
   expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -632,7 +679,7 @@ test.describe('Carrito y Levantar pedido', () => {
     await expect(page.getByRole('link', { name: /Carrito: 1 prenda, 4 piezas/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Playera Polo Trimen' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Playera Polo Trimen' })).toBeVisible();
-    await expect(page.getByText('4 azules')).toBeVisible();
+    await expect(page.getByText('4 azules', { exact: true })).toBeVisible();
 
     // La talla se elige en el carrito; sin ella no se levanta el pedido
     await page.getByLabel('Nombre completo').fill('Cliente Sin Talla');
@@ -645,6 +692,26 @@ test.describe('Carrito y Levantar pedido', () => {
 
     await page.getByRole('button', { name: 'Quitar Playera Polo Trimen del carrito' }).click();
     await expect(page.getByText('Tu carrito está vacío.')).toBeVisible();
+  });
+
+  test('se puede elegir número, letra o ambos, y quitar uno', async ({ page }) => {
+    await page.goto('/producto/polo-trimen');
+    const opcion = (t: string) => page.locator('.talla span', { hasText: new RegExp(`^${t}$`) });
+    const elegida = page.locator('legend', { hasText: 'Talla' }).locator('.valor');
+    await opcion('36').click();
+    await opcion('M').click();
+    await expect(elegida).toHaveText('36 / M');
+    await opcion('36').click();
+    await expect(elegida).toHaveText('M');
+    await opcion('38').click();
+    await page.getByRole('button', { name: /carrito/i }).last().click();
+    const numero = page.getByRole('combobox', { name: 'Talla de Playera Polo Trimen' });
+    const letra = page.getByRole('combobox', { name: 'Tamaño de Playera Polo Trimen' });
+    await expect(numero).toHaveValue('38');
+    await expect(letra).toHaveValue('M');
+    await numero.selectOption('');
+    await expect(letra).toHaveValue('M');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('uni-carrito') ?? '[]')[0].talla)).toBe('M');
   });
 
   test('la talla elegida en la ficha llega al carrito', async ({ page }) => {
@@ -685,7 +752,7 @@ test.describe('Carrito y Levantar pedido', () => {
     await expect(page.getByRole('button', { name: 'Levantar pedido' })).toHaveCount(0);
     await expect(page.getByRole('main').getByText('Levantar pedido')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Agregar al carrito' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Cotizar', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cotizar', exact: true })).toHaveCount(0);
   });
 
   test('la bienvenida solo tiene Catálogo, Clientes y Cotizar (sin Levantar pedido ni carrito)', async ({ page }) => {
@@ -914,7 +981,7 @@ test.describe('Ventana de categorías de la bienvenida', () => {
   const bienvenida = (page: Page) => page.getByRole('dialog', { name: 'Bienvenida a Uni +' });
   const ventana = (page: Page) => page.locator('app-ventana-categoria dialog');
   const dato = (page: Page, titulo: string) => bienvenida(page).getByRole('button', { name: `Ver ${titulo}` });
-  const TITULOS = ['28 modelos', 'Piqué y dry fit', 'Tallas 28 a 48', 'Bordado incluido'];
+  const TITULOS = [`${TOTAL} modelos`, 'Piqué y dry fit', 'Tallas 28 a 48', 'Bordado incluido'];
 
   test('cada dato de la franja abre su ventana y Esc la cierra devolviendo el foco', async ({ page }) => {
     await page.goto('/');
@@ -930,7 +997,7 @@ test.describe('Ventana de categorías de la bienvenida', () => {
 
   test('las pestañas cambian con clic y flechas, y el clic fuera cierra', async ({ page }) => {
     await page.goto('/');
-    await dato(page, '28 modelos').click();
+    await dato(page, `${TOTAL} modelos`).click();
     await ventana(page).getByRole('tab', { name: 'Tallas 28 a 48' }).click();
     await expect(page.getByRole('dialog', { name: 'Tallas 28 a 48' })).toBeVisible();
     await page.keyboard.press('ArrowLeft');
@@ -938,13 +1005,13 @@ test.describe('Ventana de categorías de la bienvenida', () => {
     await expect(page.getByRole('dialog', { name: 'Piqué y dry fit' })).toBeVisible();
     await page.mouse.click(2, 2);
     await expect(ventana(page)).toHaveCount(0);
-    await expect(dato(page, '28 modelos')).toBeFocused();
+    await expect(dato(page, `${TOTAL} modelos`)).toBeFocused();
   });
 
   test('con la ventana abierta la bienvenida se queda quieta y al cerrar sigue', async ({ page }) => {
     await page.goto('/');
     const flota = () => bienvenida(page).locator('.flota').evaluate((e) => e.getAnimations()[0].playState);
-    await dato(page, '28 modelos').click();
+    await dato(page, `${TOTAL} modelos`).click();
     await expect(ventana(page)).toBeVisible();
     expect(await flota()).toBe('paused');
     await ventana(page).getByRole('button', { name: 'Cerrar' }).click();
@@ -954,13 +1021,13 @@ test.describe('Ventana de categorías de la bienvenida', () => {
 
   test('en modelos se cambia el color y «Ver ficha» entra a la prenda', async ({ page }) => {
     await page.goto('/');
-    await dato(page, '28 modelos').click();
+    await dato(page, `${TOTAL} modelos`).click();
     const colores = ventana(page).getByRole('group', { name: 'Colores de Camisa Elegant' });
     const foto = ventana(page).getByRole('img', { name: 'Camisa Elegant' });
     await colores.getByRole('button', { name: 'Azul' }).click();
     await expect(colores.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(foto).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
-    await expect(ventana(page).getByRole('list', { name: 'Todo el catálogo' })).toContainText('17 polos');
+    await expect(foto).toHaveAttribute('src', /^\/variantes\/.+\.avif$/);
+    await expect(ventana(page).getByRole('list', { name: 'Todo el catálogo' })).toContainText(`${POLOS} polos`);
     await ventana(page).locator('article', { hasText: 'Camisa Elegant' }).getByRole('link', { name: 'Ver ficha' }).click();
     await expect(bienvenida(page)).toBeHidden();
     await expect(page).toHaveURL(/\/producto\/camisa-elegant$/);
@@ -985,7 +1052,7 @@ test.describe('Ventana de categorías de la bienvenida', () => {
     await page.clock.runFor(1000);
     await demo.getByRole('button', { name: 'Empezar mi cotización' }).click();
     await expect(bienvenida(page)).toHaveCount(0);
-    await expect(page.locator('article.tarjeta')).toHaveCount(28);
+    await expect(page.locator('article.tarjeta')).toHaveCount(TOTAL);
   });
 
   test('en tallas se cambia de talla con botones y flechas, en hombre y en mujer', async ({ page }) => {
@@ -1038,12 +1105,73 @@ test.describe('Ventanas de «Cómo cotizar»', () => {
   });
 });
 
+test.describe('Arreglos del celular', () => {
+  test.skip(({ isMobile }) => !isMobile, 'solo aplica en celular');
+
+  test('«Agregar al carrito» está a la vista al abrir la ficha y los botones de piezas miden 44 px', async ({ page }) => {
+    await page.goto('/producto/polo-storm');
+    await expect(page.getByRole('button', { name: 'Agregar al carrito' })).toBeInViewport({ ratio: 1 });
+    for (const b of await page.locator('.paso button').all()) {
+      const caja = (await b.boundingBox())!;
+      expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('al faltar datos, el foco va al primer campo con error, y cada campo queda unido a su mensaje', async ({ page }) => {
+    await page.goto('/producto/polo-storm');
+    await alCarrito(page);
+    await page.getByRole('button', { name: 'Cotizar', exact: true }).click();
+    const talla = page.getByLabel('Talla de Playera Polo Storm');
+    await expect(talla).toBeFocused();
+    await expect(talla).toHaveAccessibleDescription('Elige la talla de esta prenda.');
+    await expect(page.getByLabel('Correo')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Correo')).toHaveAccessibleDescription('Escribe un correo válido.');
+    // con menos de 16 px, Safari en iPhone acerca la página al tocar el campo
+    for (const campo of await page.locator('select, .campos :is(input, textarea)').all()) await expect(campo).toHaveCSS('font-size', '16px');
+  });
+
+  test('si no hay resultados en una categoría, lo dice y permite buscar en todo', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.chip', { hasText: 'Camisas' }).click();
+    await page.getByRole('searchbox').fill('chamarra');
+    await expect(page.getByText('No encontramos prendas para “chamarra” en Camisas.')).toBeVisible();
+    await page.getByRole('button', { name: 'Buscar en todo el catálogo' }).click();
+    await expect(page.locator('article.tarjeta').first()).toBeVisible();
+  });
+
+  test('a 320 px ninguna página del recorrido se mueve de lado', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const ruta of ['/', '/producto/polo-storm', '/carrito']) {
+      await page.goto(ruta);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    }
+  });
+});
+
+test('de la caja de la portada salen dos polos de la misma tela y cada una lleva a su ficha', async ({ page }) => {
+  await page.goto('/');
+  const caja = page.locator('app-caja-polos');
+  await caja.scrollIntoViewIfNeeded();
+  await expect(caja).toHaveClass(/abierta/);
+  await expect(caja.locator('.fibras')).toContainText(/poliéster\s*50%\s*algodón\s*50%/);
+  // flota sin parar: se activa con el teclado, que no espera a que se quede quieta
+  await caja.getByRole('link', { name: 'Ver Playera Polo Subem' }).press('Enter');
+  await expect(page).toHaveURL(/\/producto\/polo-subem$/);
+});
+
+test('los carteles muestran cinco prendas y cada uno lleva a su ficha', async ({ page }) => {
+  await page.goto('/');
+  const carteles = page.locator('app-carteles .cartel');
+  await expect(carteles).toHaveCount(5);
+  await page.getByRole('link', { name: 'Camisa Elegant, 6 colores' }).click();
+  await expect(page).toHaveURL(/\/producto\/camisa-elegant$/);
+});
+
 test.describe('Animación de los botones', () => {
   test('los botones se levantan al pasar el cursor y se hunden al pulsar', async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'sin cursor no hay hover');
     await page.goto('/producto/polo-trimen');
     const botones = [
-      page.getByRole('button', { name: 'Cotizar', exact: true }),
       page.getByRole('button', { name: 'Agregar al carrito' }),
       page.getByRole('button', { name: 'Agregar una pieza al total' }),
       page.getByRole('banner').getByRole('link', { name: 'Levantar pedido' }),
@@ -1081,7 +1209,8 @@ test.describe('Aviso al enviar la cotización', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Acepto y cotizar' }).click();
     const aviso = page.getByRole('alert').filter({ hasText: 'No hay conexión con el servidor' }).first();
     await expect(aviso).toBeVisible();
-    await expect(page.getByText('No pudimos enviar tu solicitud. No hay conexión con el servidor')).toBeVisible();
+    await expect(page.getByText('No hay conexión con el servidor', { exact: false }).last()).toBeVisible();
+    await expect(page.getByText('Lo que no se envió sigue en tu carrito.')).toBeVisible();
     await expect(page.getByRole('status')).toHaveCount(0); // no se muestra una confirmación falsa
   });
 
@@ -1115,6 +1244,7 @@ test.describe('Aviso al enviar la cotización', () => {
 test.describe('Botón Cotizar', () => {
   test('está habilitado; si faltan datos avisa cuáles y lleva a los campos con error', async ({ page }) => {
     await page.goto('/producto/polo-trimen');
+    await alCarrito(page);
     const cotizar = page.getByRole('button', { name: 'Cotizar', exact: true });
     await expect(cotizar).toBeEnabled();
     await cotizar.click();
@@ -1122,7 +1252,7 @@ test.describe('Botón Cotizar', () => {
     await expect(aviso).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
     // El primer error queda a la vista, no escondido debajo del botón
-    await expect(page.getByText('Elige una talla.')).toBeInViewport();
+    await expect(page.getByText('Elige la talla de esta prenda.')).toBeInViewport();
   });
 
   test('con todo completo abre la confirmación', async ({ page }) => {
@@ -1134,6 +1264,48 @@ test.describe('Botón Cotizar', () => {
 });
 
 test.describe('Carga', () => {
+  test('una foto que falla se vuelve a pedir y aparece', async ({ page }) => {
+    let pedidas = 0;
+    await page.route('**/trabajo-recorte/fersa.webp*', (r) => (pedidas++ === 0 ? r.abort() : r.continue()));
+    await page.goto('/producto/overol-fersa');
+    await expect.poll(() => page.getByRole('img', { name: 'Overol Completo Fersa' }).evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.locator('.escena app-prenda-recortada')).not.toHaveClass(/cargando/);
+  });
+
+  test('los filtros acompañan al bajar y al elegir otra sección se vuelve al principio de la lista', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('article.tarjeta').nth(8).scrollIntoViewIfNeeded();
+    const chip = page.getByRole('button', { name: 'Equipo de trabajo', exact: true });
+    await expect(page.getByRole('button', { name: 'Todas', exact: true })).toBeInViewport();
+    await chip.click();
+    await expect(page.locator('article.tarjeta')).toHaveCount(cuantas('Equipo de trabajo'));
+    await expect(page.getByRole('heading', { level: 2, name: 'Equipo de trabajo' })).toBeInViewport();
+  });
+
+  test('los filtros se guardan al bajar y vuelven al subir', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('article.tarjeta').nth(8).scrollIntoViewIfNeeded();
+    const filtros = page.locator('.filtros');
+    await page.evaluate(() => scrollBy({ top: 300, behavior: 'instant' }));
+    await expect(filtros).toHaveClass(/guardados/);
+    await page.evaluate(() => scrollBy({ top: -100, behavior: 'instant' }));
+    await expect(filtros).not.toHaveClass(/guardados/);
+  });
+
+  test('las camisas de las orillas no tapan las tarjetas ni ensanchan la página', async ({ page }) => {
+    await page.goto('/');
+    for (const width of [390, 820, 1100, 1440, 1512, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await page.evaluate(() => {
+        const [izq, der] = [...document.querySelectorAll('.orilla')].map((o) => o.getBoundingClientRect());
+        const rejilla = document.querySelector('.rejilla')!.getBoundingClientRect();
+        return { desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth, izq: izq.right - rejilla.left, der: rejilla.right - (der.width ? der.left : innerWidth) };
+      });
+      expect(m.desborde, `a ${width}px`).toBe(0);
+      expect(Math.max(m.izq, m.der), `a ${width}px`).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('mientras llega la prenda hay esqueleto, y al llegar se quita sin mover el pie', async ({ page }) => {
     let soltar!: () => void;
     const espera = new Promise<void>((listo) => (soltar = listo));
@@ -1150,5 +1322,110 @@ test.describe('Carga', () => {
     await page.locator('ul.colores button.color', { hasText: 'Azul' }).click();
     await expect(prenda).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
     expect((await page.locator('main#principal').boundingBox())!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+  });
+});
+
+test.describe('anatomía de una camisa', () => {
+  test.slow(); // sin GPU la escena WebGL dibuja despacio
+
+  async function abrir(page: Page) {
+    await page.goto('/');
+    await page.locator('#anatomia').scrollIntoViewIfNeeded();
+    await expect(page.locator('#anatomia .capitulo')).toHaveCount(7);
+  }
+  const irAlCapitulo = (page: Page, i: number) => page.locator('#anatomia .capitulo').nth(i).evaluate((c) => c.scrollIntoView({ behavior: 'instant' }));
+
+  test('aparece al llegar al final, con sus 7 capítulos, y la figura cambia al desplazarse', async ({ page }) => {
+    await abrir(page);
+    await expect(page.getByRole('heading', { name: 'Anatomía de una camisa' })).toBeAttached();
+    const figura = page.locator('#anatomia .figura-rotulo');
+    await irAlCapitulo(page, 0);
+    await expect(figura).toHaveText('Prenda Color Negro');
+    await irAlCapitulo(page, 2);
+    await expect(figura).toHaveText('FIG. 003 · El cuello');
+    await irAlCapitulo(page, 5);
+    await expect(figura).toHaveText('FIG. 006 · El bordado');
+  });
+
+  test('sin WebGL se queda la foto y todo el texto, sin errores', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, tipo: string, ...resto: unknown[]) {
+        return tipo === 'webgl2' ? null : (original as Function).call(this, tipo, ...resto);
+      } as typeof original;
+    });
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errores.push(m.text())); // sin backend, la API no contesta
+    await abrir(page);
+    await irAlCapitulo(page, 5);
+    const apartado = page.locator('#anatomia');
+    await expect(apartado.getByRole('img', { name: /camisa negra de manga corta/ })).toBeVisible();
+    await expect(apartado.getByRole('button', { name: 'Mantén para bordar' })).toHaveCount(0);
+    await expect(apartado.locator('.pastilla')).toBeHidden();
+    await expect(apartado.getByText('Cada prenda incluye un bordado.')).toBeVisible();
+    await expect(apartado.getByText('Todo vuelve a su lugar, y tu logo ya va en el pecho.')).toBeAttached();
+    expect(errores).toEqual([]);
+  });
+
+  test('en 360px no hay desbordamiento horizontal', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await abrir(page);
+    for (let i = 0; i < 7; i++) {
+      await irAlCapitulo(page, i);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    }
+  });
+
+  test('al bajar, la prenda enseña el reverso y el logo se cose solo', async ({ page, isMobile }) => {
+    await abrir(page);
+    const bajar = (i: number, parte: number) =>
+      page.locator('#anatomia .capitulo').nth(i).evaluate((c, p) => {
+        const r = c.getBoundingClientRect();
+        scrollTo({ top: scrollY + r.top + r.height * p - innerHeight * 0.5, behavior: 'instant' });
+      }, parte);
+    await irAlCapitulo(page, 0);
+    const vista = (nombre: string) => page.locator('#anatomia .vistas').getByRole('button', { name: nombre, exact: true });
+    await expect(vista('Frente')).toHaveAttribute('aria-pressed', 'true');
+    for (const nombre of ['Reverso', 'Manga izquierda', 'Manga derecha', 'Frente']) {
+      await vista(nombre).click();
+      await expect(vista(nombre)).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expect
+      .poll(async () => {
+        for (const p of [0.25, 0.3, 0.35, 0.45, 0.5, 0.55, 0.6]) {
+          await bajar(0, p);
+          await page.waitForTimeout(400);
+          if ((await vista('Reverso').getAttribute('aria-pressed')) === 'true') return true;
+        }
+        return false;
+      }, { timeout: 30_000 })
+      .toBe(true);
+    await irAlCapitulo(page, 5);
+    const salida = page.locator('#anatomia output');
+    await expect(salida).toHaveText('35 % bordado');
+    await bajar(5, isMobile ? 0.3 : 0.75); // en celular el capítulo es más corto
+    await expect.poll(async () => parseInt(await salida.innerText()) || 100).toBeGreaterThan(50);
+  });
+
+  test('tocar la tela ampliada quita la pista', async ({ page }) => {
+    await abrir(page);
+    await irAlCapitulo(page, 4);
+    const pista = page.locator('#anatomia').getByText('Pasa la mano por la tela');
+    await expect(pista).toBeVisible();
+    await page.locator('#anatomia .marco').hover();
+    await expect(pista).toHaveCount(0);
+  });
+
+  test('mantener el botón de bordar con el teclado sube el porcentaje', async ({ page }) => {
+    await abrir(page);
+    await irAlCapitulo(page, 5);
+    const salida = page.locator('#anatomia output');
+    await expect(salida).toHaveText('35 % bordado');
+    await page.getByRole('button', { name: 'Mantén para bordar' }).focus();
+    await page.keyboard.down('Space');
+    // sin GPU hay pocos cuadros por segundo y cada uno borda como mucho 0,1 s: tarda más que en un equipo real
+    await expect.poll(async () => parseInt(await salida.innerText()), { timeout: 25_000 }).toBeGreaterThan(50);
+    await page.keyboard.up('Space');
   });
 });

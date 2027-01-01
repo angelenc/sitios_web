@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorrido de una cotización · Uni +</title>
+<style>
+  :root { --papel:#f3efe8; --tarjeta:#faf7f2; --tinta:#161411; --tinta-2:#4a4339; --linea:rgb(22 20 17/.16); --pavo:#0a5c7a; --pavo-f:#e0edf1; --claro:#8a4b10; --claro-f:#f7e8d2; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--papel); color:var(--tinta); font:400 1rem/1.5 'Source Sans 3',system-ui,sans-serif; }
+  main { max-width:860px; margin:auto; padding:2.5rem 1.25rem 3rem; }
+  h1 { font:400 clamp(1.8rem,5vw,2.6rem)/1.1 Fraunces,Georgia,serif; margin:0 0 .6rem; text-wrap:balance; }
+  p { margin:0; }
+  .clave { display:flex; flex-wrap:wrap; gap:.6rem; margin:1.4rem 0 2rem; }
+  .sello { display:inline-flex; align-items:center; gap:.45rem; padding:.2rem .65rem; border-radius:6px; font-size:.875rem; font-weight:600; }
+  .cifrado { background:var(--pavo-f); color:#07465f; }
+  .legible { background:var(--claro-f); color:#6b390a; }
+  .sin { background:#e8e2d8; color:var(--tinta-2); }
+  svg { width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  ol { list-style:none; margin:0; padding:0; }
+  .nodo { display:grid; grid-template-columns:8.5rem 1fr; gap:.2rem 1.25rem; padding:1rem 1.2rem; border:1px solid var(--linea); border-radius:12px; background:var(--tarjeta); }
+  .nodo .zona { grid-row:span 3; font-size:.875rem; color:var(--tinta-2); }
+  .nodo h2 { font-size:1.1rem; font-weight:600; margin:0; line-height:1.3; }
+  .nodo p { font-size:.95rem; color:var(--tinta-2); }
+  .nodo .sello { justify-self:start; margin-top:.4rem; }
+  .rama { margin-left:clamp(1.5rem,14vw,8.5rem); border:2px solid var(--pavo); background:var(--pavo-f); }
+  .rama p { color:var(--tinta); }
+  .paso { display:flex; align-items:center; gap:.9rem; min-height:3.6rem; margin-left:2.2rem; padding:.5rem 0; font-size:.9rem; color:var(--tinta-2); }
+  .paso::before { content:''; align-self:stretch; width:0; border-left:2px dashed #9a9187; }
+  .paso.tunel { color:#07465f; font-weight:600; }
+  .paso.tunel::before { border-left:6px solid var(--pavo); margin:0 -2px; }
+  .paso.a-rama { margin-left:calc(clamp(1.5rem,14vw,8.5rem) + 2.2rem); }
+  code { font-size:.9em; overflow-wrap:anywhere; }
+  aside { margin-top:2.2rem; padding-top:1.2rem; border-top:1px solid var(--linea); }
+  aside h2 { font-size:1.1rem; margin:0 0 .5rem; }
+  aside ul { margin:0; padding-left:1.1rem; display:grid; gap:.4rem; color:var(--tinta-2); }
+  @media (max-width:560px) { .nodo { grid-template-columns:1fr; } .nodo .zona { grid-row:auto; } }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="ojo" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+</svg>
+<main>
+  <h1>Recorrido de una cotización</h1>
+  <p>Qué pasa con el nombre, el correo y la dirección del cliente en cada parada.</p>
+  <div class="clave" aria-label="Significado de las marcas">
+    <span class="sello cifrado"><svg aria-hidden="true"><use href="#candado"/></svg>Cifrado</span>
+    <span class="sello legible"><svg aria-hidden="true"><use href="#ojo"/></svg>Datos legibles</span>
+    <span class="sello sin">Sin datos personales</span>
+  </div>
+
+  <ol>
+    <li class="nodo"><span class="zona">Navegador</span><h2>1. Ficha</h2><p>El cliente elige color, talla y piezas.</p><span class="sello sin">Sin datos personales</span></li>
+    <li class="paso">«Agregar al carrito»</li>
+    <li class="nodo"><span class="zona">Navegador</span><h2>2. Carrito</h2><p>Solo las prendas se guardan en el navegador (<code>localStorage</code>).</p><span class="sello sin">Sin datos personales</span></li>
+    <li class="paso">En la misma página</li>
+    <li class="nodo"><span class="zona">Navegador</span><h2>3. Datos del cliente</h2><p>Nombre, correo y dirección. La página no los guarda: se pierden al recargar.</p><span class="sello legible"><svg aria-hidden="true"><use href="#ojo"/></svg>Legibles en pantalla</span></li>
+    <li class="paso tunel"><svg aria-hidden="true"><use href="#candado"/></svg><span>Viaja por HTTPS al publicar. Una solicitud por prenda: <code>POST /api/pedidos</code></span></li>
+    <li class="nodo"><span class="zona">Servidor</span><h2>4. API de Spring Boot</h2><p>Limita los intentos, valida, calcula el precio y busca al cliente por la huella de su correo.</p><span class="sello legible"><svg aria-hidden="true"><use href="#ojo"/></svg>Legibles en memoria</span></li>
+    <li class="paso tunel a-rama"><svg aria-hidden="true"><use href="#candado"/></svg><span>Aquí se cifran: <code>Cifrador</code>, AES-256-GCM, antes de salir hacia la base por TLS</span></li>
+    <li class="nodo rama"><span class="zona">Base de datos</span><h2>5. Neon</h2><p>Nombre, correo y dirección guardados cifrados; el correo lleva además una huella para buscarlo. Prenda, talla y piezas van sin cifrar.</p><span class="sello cifrado"><svg aria-hidden="true"><use href="#candado"/></svg>Cifrados al guardar</span></li>
+    <li class="paso">Ya guardado, la API sigue con los datos que tiene en memoria</li>
+    <li class="nodo"><span class="zona">Servidor</span><h2>6. PDF</h2><p>Se arma en memoria con la prenda y los datos del cliente. No se guarda en disco.</p><span class="sello legible"><svg aria-hidden="true"><use href="#ojo"/></svg>Legibles dentro del PDF</span></li>
+    <li class="paso tunel"><svg aria-hidden="true"><use href="#candado"/></svg><span>Sale por SMTP con STARTTLS obligatorio</span></li>
+    <li class="nodo"><span class="zona">Buzón del equipo</span><h2>7. Correo</h2><p>Llega al equipo de servicio con el PDF adjunto; al responder, se le escribe al cliente. Si el envío falla, la cotización sigue guardada.</p><span class="sello legible"><svg aria-hidden="true"><use href="#ojo"/></svg>Legibles en el buzón</span></li>
+  </ol>
+
+  <aside>
+    <h2>Lo que conviene saber</h2>
+    <ul>
+      <li>El cifrado protege la base. No protege el buzón: quien entre a ese correo lee los datos.</li>
+      <li>El cliente no recibe copia: el código solo escribe al equipo, o al correo de prueba si está activo.</li>
+      <li>La base real sigue en la versión 1 del cifrado, según <code>modelo-encriptacion.md</code> (2026-12-30). La huella del correo llega con la versión 2, al migrar.</li>
+      <li>En desarrollo, la página habla con la API de este mismo equipo por HTTP.</li>
+    </ul>
+  </aside>
+</main>
+</body>
+</html>

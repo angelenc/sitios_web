@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Cliente, Cotizacion, DatosCliente, PedidoApi, RespuestaPedido, TipoSolicitud } from '../models/pedido.model';
 import { API, CORREO_PRUEBA } from '../utils/api';
+import { unirTalla } from '../utils/tallas';
 
 const CLAVE_SESION = 'uni-equipo';
 
@@ -102,7 +103,7 @@ export class ClientesService {
         id: numero(id, tipo),
         tipo,
         producto: p.producto.nombre,
-        talla: p.talla.nombre,
+        talla: unirTalla(p.talla?.nombre ?? '', p.tamano?.nombre ?? ''),
         lineas: lineas.map((l) => ({ color: l.color.nombre, cantidad: l.cantidad ?? 1 })),
         cantidad: piezas,
         total: p.precioUnitario == null ? null : p.precioUnitario * piezas,

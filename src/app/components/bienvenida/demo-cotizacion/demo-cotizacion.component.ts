@@ -177,7 +177,7 @@ export class DemoCotizacionComponent {
     {
       vista: 'datos',
       titulo: 'Tus datos',
-      texto: 'Tu nombre, tu correo y tu dirección: así te llega la copia y sabemos a dónde enviarlo.',
+      texto: 'Ya en el carrito, tu nombre, tu correo y tu dirección: así te llega la copia y sabemos a dónde enviarlo.',
       dura: 5600,
       preparar: () => this.letras.set(0),
       guion: [

@@ -96,6 +96,7 @@
 }
 .numero {
   position: absolute;
+  pointer-events: none; /* es fondo: tapaba el clic de «Empezar mi cotización» */
   top: 50%;
   left: 0;
   translate: 0 -62%;

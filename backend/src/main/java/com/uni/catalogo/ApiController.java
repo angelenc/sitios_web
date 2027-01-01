@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.data.domain.Sort;
@@ -28,7 +29,7 @@ public class ApiController {
     /** Una solicitud: una prenda en una talla, repartida en una o más líneas de color ("10 naranjas de 32"). */
     public record NuevoPedido(
             @NotBlank @Size(max = 50) String producto, // slug
-            @NotBlank @Size(max = 50) String talla,
+            @NotNull @Size(max = 50) String talla, // «32», «M» o «32 / M»; vacía en las gorras
             @NotEmpty @Size(max = 20) List<@Valid Linea> lineas,
             @NotNull @Valid Cliente cliente,
             @Pattern(regexp = "cotizacion|pedido") String tipo) {} // sin tipo = cotizacion
@@ -51,26 +52,37 @@ public class ApiController {
 
     private final TransactionTemplate transaccion;
 
+    private final Cifrador cifrador;
+
     public ApiController(ClienteRepository clientes, ProductoRepository productos, ImagenRepository imagenes,
-                         PedidoRepository pedidos, CotizacionCorreoService correo, TransactionTemplate transaccion) {
+                         PedidoRepository pedidos, CotizacionCorreoService correo, TransactionTemplate transaccion,
+                         Cifrador cifrador) {
         this.clientes = clientes;
         this.productos = productos;
         this.imagenes = imagenes;
         this.pedidos = pedidos;
         this.correo = correo;
         this.transaccion = transaccion;
+        this.cifrador = cifrador;
     }
 
     @GetMapping("/clientes")
     List<Cliente> clientes() {
-        return clientes.findAll(Sort.by("id"));
+        return clientes.findByCorreoIndiceNotNullOrderById();
     }
 
     /** Registro manual desde la sección de clientes; si el correo ya existe devuelve el que hay. */
     @PostMapping("/clientes")
     @ResponseStatus(HttpStatus.CREATED)
     Cliente cliente(@Valid @RequestBody Cliente datos) {
-        return clientes.findByCorreo(datos.correo).orElseGet(() -> clientes.save(nuevo(datos)));
+        return buscarOCrear(datos);
+    }
+
+    /** Cancelación de datos personales: el pedido se conserva, sin la persona. No se puede deshacer. */
+    @DeleteMapping("/clientes/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void cancelar(@PathVariable Long id) {
+        if (clientes.cancelar(id) == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no existe");
     }
 
     @GetMapping("/productos")
@@ -108,7 +120,7 @@ public class ApiController {
         var correoEnviado = correo.enviar(guardados);
         // Endpoint público: no se devuelve el cliente, para no revelar datos de quien ya existe con ese correo.
         var primero = guardados.get(0);
-        return new PedidoRespuesta(primero.id, primero.tipo, primero.producto.nombre, primero.talla.nombre,
+        return new PedidoRespuesta(primero.id, primero.tipo, primero.producto.nombre, primero.textoTalla(),
                 piezas(guardados), total(guardados), primero.fecha,
                 guardados.stream().map(p -> new LineaRespuesta(p.color.nombre, p.cantidad)).toList(), correoEnviado);
     }
@@ -117,23 +129,29 @@ public class ApiController {
         var producto = productos.findBySlug(n.producto())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no existe"));
         // La talla y cada color deben ser de los que ofrece ese producto.
-        var talla = producto.tallas.stream().filter(t -> t.nombre.equals(n.talla())).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Talla no disponible"));
+        // Las prendas sin tallas (gorras) ignoran lo que llegue.
+        var tallas = producto.tallas.isEmpty() ? List.<Talla>of() : Arrays.stream(n.talla().split(" / ", -1))
+                .map(nombre -> producto.tallas.stream().filter(t -> t.nombre.equals(nombre)).findFirst()
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Talla no disponible")))
+                .toList();
+        if (tallas.size() > 2 || tallas.size() == 2 && !(esNumero(tallas.get(0)) && !esNumero(tallas.get(1)))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige un número, una letra o ambos");
+        }
         // Un mismo color repetido suma sus piezas.
         var porColor = new LinkedHashMap<String, Integer>();
         n.lineas().forEach(l -> porColor.merge(l.color(), l.cantidad(), Integer::sum));
         if (porColor.values().stream().mapToInt(Integer::intValue).sum() > MAX_PIEZAS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Máximo " + MAX_PIEZAS + " piezas por solicitud");
         }
-        var cliente = clientes.findByCorreo(n.cliente().correo)
-                .orElseGet(() -> clientes.save(nuevo(n.cliente())));
+        var cliente = buscarOCrear(n.cliente());
 
         var tipo = n.tipo() == null ? "cotizacion" : n.tipo();
         var guardados = new ArrayList<Pedido>();
         for (var linea : porColor.entrySet()) {
             var p = new Pedido();
             p.producto = producto;
-            p.talla = talla;
+            p.talla = tallas.isEmpty() ? null : tallas.get(0);
+            p.tamano = tallas.size() == 2 ? tallas.get(1) : null;
             p.cliente = cliente;
             p.color = producto.colores.stream().filter(c -> c.nombre.equals(linea.getKey())).findFirst()
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Color no disponible"));
@@ -148,6 +166,10 @@ public class ApiController {
         return guardados;
     }
 
+    private static boolean esNumero(Talla t) {
+        return Character.isDigit(t.nombre.charAt(0));
+    }
+
     private static int piezas(List<Pedido> lineas) {
         return lineas.stream().mapToInt(p -> p.cantidad).sum();
     }
@@ -157,11 +179,16 @@ public class ApiController {
         return precio == null ? null : precio.multiply(BigDecimal.valueOf(piezas(lineas)));
     }
 
+    private Cliente buscarOCrear(Cliente datos) {
+        return clientes.findByCorreoIndice(cifrador.indice(datos.correo)).orElseGet(() -> clientes.save(nuevo(datos)));
+    }
+
     // Copia solo los datos del formulario: un id enviado por el cliente no debe sobrescribir filas.
-    private static Cliente nuevo(Cliente d) {
+    private Cliente nuevo(Cliente d) {
         var c = new Cliente();
         c.nombre = d.nombre;
-        c.correo = d.correo;
+        c.correo = Cifrador.normalizar(d.correo);
+        c.correoIndice = cifrador.indice(d.correo);
         c.direccion = d.direccion;
         return c;
     }

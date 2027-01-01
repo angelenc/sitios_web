@@ -1,28 +1,22 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { CamposClienteComponent } from '../../components/campos-cliente/campos-cliente.component';
 import { GuiaTallasComponent } from '../../components/guia-tallas/guia-tallas.component';
-import { PalomitaComponent } from '../../components/motion/palomita.component';
 import { TercioInferiorComponent } from '../../components/motion/tercio-inferior.component';
 import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
 import { EscenarioComponent } from '../../components/escenario/escenario.component';
 import { LuzEstudioDirective } from '../../directives/luz-estudio.directive';
 import { ImantarDirective } from '../../directives/imantar.directive';
-import { Cotizacion } from '../../models/pedido.model';
 import { ColorProducto, Producto, TIPO_CORTE } from '../../models/producto.model';
 import { AvisoService } from '../../services/aviso.service';
 import { CarritoService } from '../../services/carrito.service';
 import { CatalogoService } from '../../services/catalogo.service';
-import { ClientesService } from '../../services/clientes.service';
-import { CORREO_PRUEBA, mensajeDeError } from '../../utils/api';
-import { COLOR_ORIGINAL, detalleLineas, muestraOriginal, piezasDeColor, tonoDeFondo } from '../../utils/colores';
+import { COLOR_ORIGINAL, muestraOriginal, piezasDeColor, tonoDeFondo } from '../../utils/colores';
+import { deHombre, deMujer, unirTalla } from '../../utils/tallas';
 import { reducirMovimiento } from '../../utils/movimiento';
-import { deHombre, deMujer } from '../../utils/tallas';
 import { muestraP3 } from '../../utils/p3';
 import { Reparto } from '../../utils/reparto';
-import { crearFormCliente, datosDeCliente } from '../../utils/validadores';
 
 const MAX_PIEZAS = 1000;
 
@@ -36,26 +30,20 @@ interface FilaColor {
 
 @Component({
   selector: 'app-producto',
-  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective, CamposClienteComponent, PalomitaComponent, EscenarioComponent, LuzEstudioDirective, GuiaTallasComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, PrendaRecortadaComponent, TercioInferiorComponent, ImantarDirective, EscenarioComponent, LuzEstudioDirective, GuiaTallasComponent],
   templateUrl: './producto.page.html',
   styleUrl: './producto.page.scss',
 })
 export class ProductoPage {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly slug = input.required<string>();
 
   private readonly catalogo = inject(CatalogoService);
-  private readonly clientes = inject(ClientesService);
   private readonly carrito = inject(CarritoService);
   private readonly router = inject(Router);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly notificacion = inject(AvisoService);
-  private readonly aviso = viewChild<ElementRef<HTMLDialogElement>>('aviso');
-  private readonly exito = viewChild<ElementRef<HTMLDialogElement>>('exito');
-  private readonly confirmacion = viewChild<ElementRef<HTMLElement>>('confirmacion');
 
-  protected readonly destino = CORREO_PRUEBA;
   protected readonly tipo = TIPO_CORTE;
-  protected readonly detalleLineas = detalleLineas;
   protected readonly muestraOriginal = muestraOriginal;
   protected readonly tonoDeFondo = tonoDeFondo;
   protected readonly muestraP3 = muestraP3;
@@ -88,19 +76,12 @@ export class ProductoPage {
     ...(this.producto()?.colores ?? []).map((c) => ({ nombre: c.nombre, etiqueta: c.nombre, hex: c.hex })),
   ]);
 
-  // Formularios: la talla y los datos del cliente
-  protected readonly form = inject(FormBuilder).nonNullable.group({ talla: ['', Validators.required] });
-  protected readonly cliente = crearFormCliente();
+  // Talla: número, letra o ambos. Puede quedar vacía: el carrito la pide antes de cotizar
+  protected readonly form = inject(FormBuilder).nonNullable.group({ numero: '', letra: '' });
 
-  // Estado del envío
-  protected readonly intentado = signal(false);
-  /** Se intentó agregar al carrito: pide el reparto completo (la talla y los datos del cliente se piden en el carrito). */
+  /** Se intentó agregar al carrito: pide el reparto completo. */
   protected readonly intentadoCarrito = signal(false);
-  protected readonly errorReparto = computed(() => (this.intentado() || this.intentadoCarrito()) && this.reparto.faltan() !== 0);
-  protected readonly enviando = signal(false);
-  /** Por qué falló el envío, para mostrarlo debajo del formulario y en el aviso. */
-  protected readonly errorEnvio = signal<string | null>(null);
-  protected readonly confirmada = signal<Cotizacion | null>(null);
+  protected readonly errorReparto = computed(() => this.intentadoCarrito() && this.reparto.faltan() !== 0);
 
   /** Al abrir otra prenda se empieza de cero: una pieza, todas del color original. */
   private readonly reinicio = effect(() => {
@@ -108,6 +89,10 @@ export class ProductoPage {
     this.cantidad.set(1);
     this.reparto.reiniciar();
   });
+
+  protected bordados(p: Producto): string {
+    return p.bordados === 2 ? '2 bordados' : '1 bordado';
+  }
 
   protected colorActivo(slug: string): ColorProducto | null {
     const v = this.variante();
@@ -158,44 +143,28 @@ export class ProductoPage {
     return `Asignadas ${asignadas()} de ${this.cantidad()} · ${f === 1 ? 'falta 1' : 'faltan ' + f} por asignar`;
   }
 
-  protected error(control: AbstractControl): boolean {
-    return control.invalid && this.intentado();
+  protected talla(): string {
+    const { numero, letra } = this.form.getRawValue();
+    return unirTalla(numero, letra);
   }
 
-  protected solicitar(): void {
-    this.intentado.set(true);
-    const faltan = this.camposPendientes();
-    if (faltan.length > 0) {
-      this.form.markAllAsTouched();
-      this.cliente.markAllAsTouched();
-      // Los errores quedan en los campos, que suelen estar fuera de la pantalla: se avisa y se lleva al primero
-      this.notificacion.mostrar(`Faltan datos para cotizar: ${faltan.join(', ')}.`, 'error');
-      setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
-      return;
-    }
-    this.aviso()?.nativeElement.showModal();
-  }
-
-  /** Lo que impide cotizar, con el nombre que ve el usuario en el formulario. */
-  private camposPendientes(): string[] {
-    const { nombre, correo, direccion } = this.cliente.controls;
-    return [
-      this.form.controls.talla.invalid ? 'talla' : '',
-      this.reparto.faltan() !== 0 ? 'reparto de piezas' : '',
-      nombre.invalid ? 'nombre' : '',
-      correo.invalid ? 'correo' : '',
-      direccion.invalid ? 'dirección' : '',
-    ].filter(Boolean);
+  /** Pulsar la talla ya elegida la quita: con dos grupos, una puede sobrar. El clic llega antes de que cambie el valor. */
+  protected alternarTalla(control: FormControl<string>, talla: string): void {
+    if (control.value === talla) control.setValue('');
   }
 
   /** Guarda la prenda en el carrito y va a verlo. La talla se puede dejar para elegirla en el carrito. */
   protected agregarAlCarrito(p: Producto): void {
     this.intentadoCarrito.set(true);
-    if (this.reparto.faltan() !== 0) return;
+    if (this.reparto.faltan() !== 0) {
+      // en celular el botón va fijo abajo y el aviso puede quedar fuera de la pantalla
+      setTimeout(() => this.host.querySelector('.piezas .error')?.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' }));
+      return;
+    }
     this.carrito.agregar({
       slug: p.slug,
       nombre: p.nombre,
-      talla: this.form.controls.talla.value,
+      talla: this.talla(),
       lineas: this.reparto.lineas(),
       cantidad: this.cantidad(),
       imagen: p.recorte ?? p.foto,
@@ -203,38 +172,5 @@ export class ProductoPage {
     });
     this.notificacion.mostrar('Agregado al carrito');
     void this.router.navigateByUrl('/carrito');
-  }
-
-  protected cerrarAviso(): void {
-    this.aviso()?.nativeElement.close();
-  }
-
-  /** Al cerrar la ventana de éxito, el resumen con el folio (debajo del formulario) queda a la vista. */
-  protected verConfirmacion(): void {
-    this.confirmacion()?.nativeElement.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'center' });
-  }
-
-  protected async confirmar(p: Producto): Promise<void> {
-    this.cerrarAviso();
-    this.enviando.set(true);
-    this.errorEnvio.set(null);
-    try {
-      const cotizacion = await this.clientes.cotizar({
-          tipo: 'cotizacion',
-          slug: p.slug,
-          producto: p.nombre,
-          talla: this.form.controls.talla.value,
-          lineas: this.reparto.lineas(),
-          cliente: datosDeCliente(this.cliente),
-      });
-      this.confirmada.set(cotizacion);
-      setTimeout(() => this.exito()?.nativeElement.showModal());
-    } catch (e) {
-      const mensaje = mensajeDeError(e);
-      this.errorEnvio.set(mensaje);
-      this.notificacion.mostrar(mensaje, 'error');
-    } finally {
-      this.enviando.set(false);
-    }
   }
 }

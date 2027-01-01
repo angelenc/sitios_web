@@ -1,35 +1,9 @@
-import { CapaPrenda, ColorProducto, Producto } from '../models/producto.model';
-
-// Colores que se ven en el catálogo UNI+ 2024. El catálogo indica 9 colores más sin nombrar.
-const COLORES: ColorProducto[] = [
-  { nombre: 'Azul', hex: '#1D4ED8' },
-  { nombre: 'Naranja', hex: '#F0A030' },
-  { nombre: 'Amarillo', hex: '#F4E63C' },
-  { nombre: 'Verde', hex: '#3CC93C' },
-  { nombre: 'Rojo', hex: '#E0201E' },
-  { nombre: 'Negro', hex: '#151515' },
-];
-
-// Hombre: 28 a 48. Mujer: XCH a XXXG (tallas intermedias supuestas, revisar con el catálogo físico).
-const TALLAS = ['28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '48', 'XCH', 'CH', 'M', 'G', 'XG', 'XXG', 'XXXG'];
+import { CapaPrenda, Producto } from '../models/producto.model';
+import { CAPAS_POLO, COLORES, TALLAS } from './base';
+import { CHAMARRAS } from './chamarras.data';
+import { TRABAJO } from './trabajo.data';
 
 type Tela = 'Dry fit' | 'Pique';
-
-/**
- * Playeras con recorte propio (public/polos-recorte/*.webp; el PNG es la fuente del generador de mapas).
- * Esquema común a las 17: el mapa public/polos-mascaras/<clave>.png reparte la prenda en zonas (ver ZONAS) y
- * CAPAS_POLO dice el color de cada zona por variante. Cuello (con tapeta), cuerpo y mangas del color base
- * toman el color elegido; franjas, cuellos o mangas de otro tono, logos y botones conservan el suyo.
- * Qué píxel va en qué zona lo decide scripts/generar_mascaras.py. El resto usa la foto del catálogo.
- */
-const CAPAS_POLO: readonly CapaPrenda[] = [
-  { zona: 'cuello', colorPorVariante: 'variante' },
-  { zona: 'cuerpo', colorPorVariante: 'variante' },
-  { zona: 'mangas', colorPorVariante: 'variante' },
-  { zona: 'detalles', colorPorVariante: 'original' },
-  { zona: 'logos', colorPorVariante: 'original' },
-  { zona: 'interior', colorPorVariante: 'variante' },
-];
 
 /** Excepciones pedidas por el cliente: Just conserva cuello y tapeta; Olimpia, el interior del cuello. */
 const CAPAS_PROPIAS: Partial<Record<string, Partial<Record<CapaPrenda['zona'], CapaPrenda['colorPorVariante']>>>> = {
@@ -52,7 +26,7 @@ const RECORTES = [
  * (Trimen y Ardey son rojas, Versa y Clintec azules, las oscuras negras), y Payis y Stuk no tienen negro en el
  * catálogo (páginas 69 y 70).
  */
-function playera(nombre: string, tela: Tela, sin: readonly string[] = []): Producto {
+function playera(nombre: string, tela: Tela, sin: readonly string[] = [], larga = false, bordados = 1): Producto {
   const clave = nombre.toLowerCase();
   return {
     slug: `polo-${clave}`,
@@ -60,9 +34,10 @@ function playera(nombre: string, tela: Tela, sin: readonly string[] = []): Produ
     corte: 'polo',
     categoria: 'Polos',
     material: `Tela ${tela} · 50% poliéster 50% algodón`,
-    descripcion: `Playera polo en tela ${tela.toLowerCase()} con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.`,
+    descripcion: `Playera polo${larga ? ' de manga larga' : ''} en tela ${tela.toLowerCase()} con ${bordados === 1 ? '1 bordado incluido' : bordados + ' bordados incluidos'}. Tallas 28 a 48 y XCH a XXXG.`,
     etiqueta: tela === 'Dry fit' ? 'Dry fit' : undefined,
-    palabrasClave: `camisa polo playera ${clave} ${tela.toLowerCase()} hombre caballero mujer dama`,
+    palabrasClave: `camisa polo playera ${clave} ${tela.toLowerCase()} hombre caballero mujer dama${larga ? ' manga larga' : ''}`,
+    bordados,
     foto: `/polos/${clave}.jpg`,
     recorte: RECORTES.includes(clave) ? `/polos-recorte/${clave}.webp` : undefined,
     capas: RECORTES.includes(clave) ? capasDe(clave) : undefined,
@@ -109,8 +84,8 @@ function alimenticia(
  * recorte propio en public/gorras-recorte/<clave>.webp y mapa de zonas en public/gorras-mascaras/<clave>.png
  * (scripts/recortar_gorras.py y scripts/generar_mascaras_gorras.py). La tela de toda la gorra (copa y visera) toma el color
  * elegido; el bordado (Albein «UBS», Gerou de la taquería) se conserva. En Albein es la foto real tal cual, trazada en el
- * mapa como zona que no se pinta (scripts/bordado_albein.py). El catálogo no trae tela ni precio de las gorras y
- * repite sus dos tablas de tallas, igual que en el resto de las prendas.
+ * mapa como zona que no se pinta (scripts/bordado_albein.py). El catálogo no trae tela ni precio de las gorras.
+ * Aunque el catálogo impreso repite las tablas de tallas, las gorras no llevan talla.
  */
 function gorra(
   clave: string,
@@ -130,7 +105,7 @@ function gorra(
     foto: `/gorras/${clave}.jpg`,
     recorte: `/gorras-recorte/${clave}.webp`,
     capas: CAPAS_POLO,
-    tallas: TALLAS,
+    tallas: [], // las gorras no llevan talla
     colores: COLORES.filter((c) => c.nombre !== sin),
   };
 }
@@ -140,7 +115,7 @@ function gorra(
  * public/camisas-recorte/<clave>.webp y mapa de zonas en public/camisas-mascaras/<clave>.png
  * (scripts/recortar_camisas.py y scripts/generar_mascaras_camisas.py). La tela que se pinta (zona cuerpo) es toda la
  * camisa en Taurus, Elegant y Vermun, y los paneles negros (con cuello y puños) en Imperial. Se conservan el interior
- * azul marino del cuello, el bordado, los botones blancos de Elegant y Vermun y, en Imperial, el canesú blanco y los
+ * azul marino del cuello (en Elegant toma el color elegido), el bordado, los botones blancos de Elegant y Vermun y, en Imperial, el canesú blanco y los
  * paneles rojos. Como en las playeras, el catálogo trae las dos tablas de tallas y ningún precio.
  */
 function camisa(clave: string, nombre: string, manga: string, sin: readonly string[] = []): Producto {
@@ -203,13 +178,13 @@ const PRENDAS: Producto[] = [
   playera('Just', 'Pique'),
   playera('Mariner', 'Pique', ['Negro']),
   playera('Uros', 'Pique', ['Negro']),
-  playera('Olimpia', 'Pique', ['Negro']),
+  playera('Olimpia', 'Pique', ['Negro'], true),
   playera('Comand', 'Pique', ['Negro']),
   playera('Dualp', 'Pique'),
   playera('Rectum', 'Pique', ['Negro']),
   playera('Jobs', 'Pique'),
   playera('Storm', 'Pique'),
-  playera('Ardey', 'Pique', ['Rojo']),
+  playera('Ardey', 'Pique', ['Rojo'], true, 2),
   playera('Payis', 'Pique', ['Negro']),
   playera('Stuk', 'Pique', ['Negro']),
   camisa('taurus', 'Taurus', 'larga'),
@@ -228,9 +203,9 @@ const PRENDAS: Producto[] = [
   alimenticia('simter', 'Mandil Completo Simter', 'mandil', 'Tela Pique · 50% poliéster 50% algodón',
     'Mandil completo con peto y bolsillo, en tela piqué con 1 bordado incluido. Tallas 28 a 48 y XCH a XXXG.',
     'mandil completo peto pique mesero', 'Negro'),
-  gorra('moun', 'Moun', 'Gorra de visera curva en azul marino, sin bordado. Cotiza en el color que necesites.', 'azul marino liso'),
+  gorra('moun', 'Moun', 'Gorra de visera curva en azul marino, con 1 bordado incluido. Cotiza en el color que necesites.', 'azul marino liso'),
   gorra('albein', 'Albein', 'Gorra de visera curva en blanco con bordado «UBS» en relieve. Cotiza en el color que necesites.', 'blanca bordado ubs'),
   gorra('gerou', 'Gerou', 'Gorra de visera curva en negro con bordado de colores. Cotiza en el color que necesites.', 'negra bordado', 'Negro'),
 ];
 
-export const PRODUCTOS: Producto[] = PRENDAS.map((p) => ({ ...p, originales: ORIGINALES[p.slug] }));
+export const PRODUCTOS: Producto[] = [...PRENDAS.map((p) => ({ ...p, originales: ORIGINALES[p.slug] })), ...CHAMARRAS, ...TRABAJO];

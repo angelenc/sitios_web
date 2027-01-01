@@ -76,7 +76,7 @@ public class CotizacionCorreoService {
             sender.send(msg);
             return true;
         } catch (Exception e) { // MailException, MessagingException o un error al armar el PDF
-            log.error("No se pudo enviar el correo de la cotización {}", p.id, e);
+            log.error("No se pudo enviar el correo de la cotización {}: {}", p.id, e.getClass().getSimpleName()); // sin el mensaje: puede traer la dirección
             return false;
         }
     }
@@ -99,7 +99,7 @@ public class CotizacionCorreoService {
                     + "Si no lo pediste, ignora este mensaje.");
             sender.send(m);
         } catch (Exception e) {
-            log.error("No se pudo enviar el código de acceso", e);
+            log.error("No se pudo enviar el código de acceso: {}", e.getClass().getSimpleName());
         }
     }
 

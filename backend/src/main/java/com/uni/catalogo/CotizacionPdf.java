@@ -59,7 +59,7 @@ public final class CotizacionPdf {
         fila(datos, "Prenda", p.producto.nombre);
         fila(datos, "Modelo", p.producto.modelo.nombre);
         fila(datos, "Material", p.producto.material.nombre);
-        fila(datos, "Talla", p.talla.nombre);
+        if (p.talla != null) fila(datos, "Talla", p.textoTalla());
         var colores = new StringBuilder();
         for (var l : lineas) {
             colores.append(colores.length() == 0 ? "" : "\n").append(l.color.nombre).append(": ").append(l.cantidad)

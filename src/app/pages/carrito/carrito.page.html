@@ -9,11 +9,17 @@
 @if (confirmados().length) {
   <div #confirmacion class="confirmacion" role="status">
     <app-palomita />
-    <p class="kicker">Pedido levantado</p>
-    <h2>Listo. Levantamos {{ confirmados().length === 1 ? 'tu pedido' : 'tus ' + confirmados().length + ' pedidos' }}.</h2>
+    <p class="kicker">{{ esCotizacion() ? 'Cotización enviada' : 'Pedido levantado' }}</p>
+    <h2>
+      @if (esCotizacion()) {
+        Listo, {{ confirmados()[0].cliente.nombre }}. {{ todosConCorreo() ? 'Tu solicitud está en camino.' : 'Tu cotización quedó guardada.' }}
+      } @else {
+        Listo. Levantamos {{ confirmados().length === 1 ? 'tu pedido' : 'tus ' + confirmados().length + ' pedidos' }}.
+      }
+    </h2>
     <ul>
       @for (c of confirmados(); track c.id) {
-        <li><strong>{{ c.id }}</strong> · {{ c.producto }} · talla {{ c.talla }} · {{ detalleLineas(c.lineas) }}</li>
+        <li><strong>{{ c.id }}</strong> · {{ c.producto }}{{ c.talla ? ' · talla ' + c.talla : '' }} · {{ detalleLineas(c.lineas) }}</li>
       }
     </ul>
     @if (todosConCorreo()) {
@@ -25,7 +31,7 @@
         }
       </p>
     } @else {
-      <p class="nota">El pedido quedó guardado, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
+      <p class="nota">{{ esCotizacion() ? 'La cotización quedó guardada' : 'El pedido quedó guardado' }}, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
     }
   </div>
 }
@@ -49,19 +55,21 @@
           <div class="datos">
             <h2>{{ i.nombre }}</h2>
             <p class="talla-item">
-              <label>
-                Talla
-                <select [attr.aria-label]="'Talla de ' + i.nombre" (change)="elegirTalla(i.id, $event)">
-                  <option value="" [selected]="!i.talla">Elige…</option>
-                  @for (t of tallasDe(i.slug); track t) {
-                    <option [value]="t" [selected]="t === i.talla">{{ t }}</option>
-                  }
-                </select>
-              </label>
-              · {{ i.cantidad }} {{ i.cantidad === 1 ? 'pieza' : 'piezas' }}
+              @for (s of llevaTalla(i) ? selectores(i) : []; track s.parte) {
+                <label>
+                  {{ s.rotulo }}
+                  <select [attr.aria-label]="s.rotulo + ' de ' + i.nombre" [attr.aria-invalid]="intentado() && !i.talla" [attr.aria-describedby]="intentado() && !i.talla ? 'error-talla-' + i.id : null" (change)="elegirTalla(i, s.parte, $event)">
+                    <option value="" [selected]="!s.valor">{{ s.vacio }}</option>
+                    @for (t of s.tallas; track t) {
+                      <option [value]="t" [selected]="t === s.valor">{{ t }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              {{ llevaTalla(i) ? '· ' : '' }}{{ i.cantidad }} {{ i.cantidad === 1 ? 'pieza' : 'piezas' }}
             </p>
-            @if (intentado() && !i.talla) {
-              <p class="error">Elige la talla de esta prenda.</p>
+            @if (intentado() && llevaTalla(i) && !i.talla) {
+              <p class="error" [id]="'error-talla-' + i.id">Elige la talla de esta prenda.</p>
             }
             <p class="colores">{{ detalleLineas(i.lineas) }}</p>
             @if (i.precioUnitario !== null) {
@@ -75,8 +83,8 @@
       }
     </ul>
 
-    <form class="tarjeta-form" [formGroup]="cliente" (ngSubmit)="levantar()" novalidate>
-      <h2>Levantar pedido</h2>
+    <form class="tarjeta-form" [formGroup]="cliente" (ngSubmit)="cotizar()" novalidate>
+      <h2>Tus datos</h2>
       <p class="resumen">
         {{ carrito.prendas() }} {{ carrito.prendas() === 1 ? 'prenda' : 'prendas' }} · {{ carrito.piezas() }}
         {{ carrito.piezas() === 1 ? 'pieza' : 'piezas' }}
@@ -87,12 +95,53 @@
 
       <app-campos-cliente [form]="cliente" [mostrarErrores]="intentado()" />
 
-          <button type="submit" class="boton principal ancho" [disabled]="enviando()">
-        {{ enviando() ? 'Levantando pedido…' : 'Levantar pedido' }}
-      </button>
+      <div class="enviar">
+        <button type="submit" class="boton principal" [disabled]="enviando()">
+          {{ enviando() === 'cotizacion' ? 'Enviando cotización…' : 'Cotizar' }}
+        </button>
+        <button type="button" class="boton secundario" [disabled]="enviando()" (click)="levantar()">
+          {{ enviando() === 'pedido' ? 'Levantando pedido…' : 'Levantar pedido' }}
+        </button>
+      </div>
       @if (errorEnvio(); as mensaje) {
-        <p class="error" role="alert">No pudimos levantar todo el pedido. Lo que no se envió sigue en tu carrito. {{ mensaje }}</p>
+        <p class="error" role="alert">No pudimos enviar toda tu solicitud. Lo que no se envió sigue en tu carrito. {{ mensaje }}</p>
       }
     </form>
   </div>
 }
+
+<dialog #aviso class="aviso" aria-labelledby="aviso-titulo">
+  <div class="aviso-cuerpo">
+    <h2 id="aviso-titulo">Antes de cotizar</h2>
+    <p>Enviaremos tu solicitud con tu nombre, correo y dirección:</p>
+    <ul>
+      @for (i of carrito.items(); track i.id) {
+        <li><strong>{{ i.nombre }}</strong>@if (llevaTalla(i)) {, talla <strong>{{ i.talla }}</strong>}: {{ detalleLineas(i.lineas) }}</li>
+      }
+    </ul>
+    <p class="nota">
+      @if (destino) {
+        Por ahora el correo se envía solo a la dirección de prueba ({{ destino }}).
+      }
+      Revisa que tus datos estén bien.
+    </p>
+    <div class="acciones">
+      <button type="button" class="boton secundario" (click)="aviso.close()">Revisar</button>
+      <button type="button" class="boton principal" (click)="confirmarCotizacion()">Acepto y cotizar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #exito class="aviso exito" aria-labelledby="exito-titulo" (close)="verConfirmacion()">
+  @if (confirmados().length) {
+    <div class="aviso-cuerpo">
+      <app-palomita [tamano]="112" />
+      <h2 id="exito-titulo">{{ todosConCorreo() ? 'Tu cotización ha sido exitosa' : 'Tu cotización quedó guardada' }}</h2>
+      @for (c of confirmados(); track c.id) {
+        <p><strong>{{ c.id }}</strong> · {{ c.producto }}{{ c.talla ? ' · talla ' + c.talla : '' }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}</p>
+      }
+      <p class="nota">{{ todosConCorreo() ? 'Ya la tiene nuestro equipo, que la revisará contigo.' : 'No pudimos enviar el correo. Anota tu folio para darle seguimiento.' }}</p>
+      <button type="button" class="boton principal" autofocus (click)="exito.close()">Entendido</button>
+    </div>
+  }
+</dialog>

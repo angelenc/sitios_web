@@ -59,3 +59,6 @@ Thumbs.db
 /backend/config/application-local.properties
 .env
 .env.*
+
+# Páginas extraídas del catálogo (temporales)
+/docs/inventario/paginas/

@@ -8,10 +8,9 @@
   <div class="detalle">
     <section class="galeria" aria-label="Imagen del producto" tabindex="0">
       <div class="escena" appLuzEstudio [style.--tono]="tonoDeFondo(p, colorActivo(p.slug)?.hex)">
-        <app-escenario />
+        <app-escenario [forma]="p.categoria === 'Gorras' ? 'bloques' : 'cilindros'" />
         @if (p.recorte; as recorte) {
           <span class="prenda" [class.gorra]="p.categoria === 'Gorras'">
-          <span class="shirt-shadow" aria-hidden="true"></span>
           <app-prenda-recortada
             [src]="recorte"
             [alt]="p.nombre"
@@ -21,8 +20,11 @@
             [style.view-transition-name]="'prenda-' + p.slug"
           />
           </span>
+          @if (p.categoria !== 'Gorras') {
+            <app-escenario class="aro-frente" [frente]="true" />
+          }
         }
-        <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length + ' tallas'" />
+        <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.categoria + ' · ' + p.material" [dato]="p.tallas.length ? p.tallas.length + ' tallas' : ''" />
 
         <span class="vista-color" aria-live="polite">
           <span
@@ -39,7 +41,7 @@
       </div>
 
       <ul class="ventajas">
-        <li><strong>1 bordado</strong><span>incluido en cada playera</span></li>
+        <li><strong>{{ bordados(p) }}</strong><span>{{ p.bordados === 2 ? 'incluidos' : 'incluido' }} en cada prenda</span></li>
         <li><strong>Vista real</strong><span>la tela se tiñe con su luz y pliegues</span></li>
         <li><strong>Copia por correo</strong><span>de tu cotización al instante</span></li>
       </ul>
@@ -65,7 +67,7 @@
               · Ahorras {{ pr.lista - pr.final | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}
             </p>
           }
-          <p class="precio-nota">1 bordado incluido · Cotización sin compromiso</p>
+          <p class="precio-nota">{{ bordados(p) }} {{ p.bordados === 2 ? 'incluidos' : 'incluido' }} · Cotización sin compromiso</p>
         } @else {
           <p class="precio-nota">Precio por cotizar</p>
         }
@@ -105,26 +107,31 @@
         </ul>
       </fieldset>
 
-      <form class="formulario" [formGroup]="form" (ngSubmit)="solicitar()" novalidate>
-        <fieldset class="grupo">
-          <legend>Talla <span class="valor">{{ form.controls.talla.value || 'elige una' }}</span></legend>
-          <app-guia-tallas [tallas]="p.tallas" />
-          @for (g of [{ quien: 'hombre', tallas: deHombre(p.tallas) }, { quien: 'mujer', tallas: deMujer(p.tallas) }]; track g.quien) {
-            <div class="tallas" role="radiogroup" [attr.aria-label]="'Talla de ' + g.quien">
-              @for (t of g.tallas; track t) {
-                <label class="talla">
-                  <input type="radio" formControlName="talla" [value]="t" />
-                  <span>{{ t }}</span>
-                </label>
-              }
-            </div>
-          }
-          @if (error(form.controls.talla)) {
-            <p class="error">Elige una talla.</p>
-          }
-        </fieldset>
-
-        <app-campos-cliente [form]="cliente" [mostrarErrores]="intentado()" />
+      <form class="formulario" [formGroup]="form" (ngSubmit)="agregarAlCarrito(p)" novalidate>
+        @if (p.tallas.length) {
+          <fieldset class="grupo">
+            <legend>Talla <span class="valor">{{ talla() || 'elige una (o hazlo en el carrito)' }}</span></legend>
+            <app-guia-tallas [tallas]="p.tallas" />
+            <p class="ayuda-talla">Elige número, letra o ambos. Pulsa otra vez para quitar.</p>
+            @for (
+              g of [
+                { rotulo: 'Talla (número)', quien: 'hombre', tallas: deHombre(p.tallas), control: form.controls.numero },
+                { rotulo: 'Tamaño (letra)', quien: 'mujer', tallas: deMujer(p.tallas), control: form.controls.letra },
+              ];
+              track g.quien
+            ) {
+              <p class="rotulo-talla" aria-hidden="true">{{ g.rotulo }}</p>
+              <div class="tallas" role="radiogroup" [attr.aria-label]="g.rotulo + '. Talla de ' + g.quien">
+                @for (t of g.tallas; track t) {
+                  <label class="talla">
+                    <input type="radio" [formControl]="g.control" [name]="g.quien" [value]="t" (click)="alternarTalla(g.control, t)" />
+                    <span>{{ t }}</span>
+                  </label>
+                }
+              </div>
+            }
+          </fieldset>
+        }
 
         <fieldset class="grupo piezas">
           <legend>Piezas del pedido <span class="valor">{{ cantidad() }}</span></legend>
@@ -182,7 +189,7 @@
           }
         </fieldset>
 
-        <div class="compra">
+        <div class="compra compra-fija">
           <p class="total">
             @if (precio(); as pr) {
               Total estimado 
@@ -193,41 +200,10 @@
               Total por cotizar
             }
           </p>
+          <button type="submit" class="boton principal ancho" appImantar>Agregar al carrito</button>
         </div>
-
-        <button type="submit" class="boton principal ancho" appImantar [disabled]="enviando()">
-          {{ enviando() ? 'Enviando cotización…' : 'Cotizar' }}
-        </button>
-        <button type="button" class="boton secundario ancho agregar" (click)="agregarAlCarrito(p)">Agregar al carrito</button>
+        <p class="nota">Tus datos y la cotización se completan en el carrito.</p>
       </form>
-
-      @if (errorEnvio(); as mensaje) {
-        <p class="error" role="alert">No pudimos enviar tu solicitud. {{ mensaje }}</p>
-      }
-
-      @if (confirmada(); as c) {
-        <div #confirmacion class="confirmacion" role="status">
-          <app-palomita />
-          <p class="kicker">Cotización {{ c.id }}</p>
-          <h2>Listo, {{ c.cliente.nombre }}. Tu solicitud está en camino.</h2>
-          <p>{{ c.producto }} · talla {{ c.talla }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}</p>
-          <p>{{ detalleLineas(c.lineas) }}</p>
-          @if (c.total !== null) {
-            <p>Total estimado {{ c.total | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</p>
-          }
-          @if (c.correoEnviado) {
-            <p class="nota">
-              @if (c.enviadoA) {
-                Enviamos el correo a {{ c.enviadoA }} (correo de prueba).
-              } @else {
-                Enviamos tu solicitud a nuestro equipo.
-              }
-            </p>
-          } @else {
-            <p class="nota">La cotización quedó guardada, pero el correo no se pudo enviar: falta configurar la clave del correo en el servidor.</p>
-          }
-        </div>
-      }
 
       <section class="detalles" aria-labelledby="detalles-titulo">
         <h2 id="detalles-titulo">Detalles del producto</h2>
@@ -238,10 +214,12 @@
           <dd>{{ tipo[p.corte] }}</dd>
           <dt>Corte</dt>
           <dd>Unisex</dd>
-          <dt>Tallas</dt>
-          <dd>Hombre 28 a 48 · Mujer XCH a XXXG</dd>
+          @if (p.tallas.length) {
+            <dt>Tallas</dt>
+            <dd>Hombre 28 a 48 · Mujer XCH a XXXG</dd>
+          }
           <dt>Bordado</dt>
-          <dd>1 incluido</dd>
+          <dd>{{ p.bordados === 2 ? '2 incluidos' : '1 incluido' }}</dd>
         </dl>
       </section>
     </section>
@@ -264,41 +242,6 @@
       }
     </ul>
   </section>
-
-  <dialog #aviso class="aviso" aria-labelledby="aviso-titulo">
-    <div class="aviso-cuerpo">
-      <h2 id="aviso-titulo">Antes de cotizar</h2>
-      <p>
-        Enviaremos tu solicitud de <strong>{{ p.nombre }}</strong>, talla
-        <strong>{{ form.controls.talla.value }}</strong>, <strong>{{ cantidad() }}</strong>
-        {{ cantidad() === 1 ? 'pieza' : 'piezas' }} (<strong>{{ detalleLineas(reparto.lineas()) }}</strong>), con tu nombre, correo y dirección.
-      </p>
-      <p class="nota">
-        @if (destino) {
-          Por ahora el correo se envía solo a la dirección de prueba ({{ destino }}).
-        }
-        Revisa que tus datos estén bien.
-      </p>
-      <div class="acciones">
-        <button type="button" class="boton secundario" (click)="cerrarAviso()">Revisar</button>
-        <button type="button" class="boton principal" (click)="confirmar(p)">Acepto y cotizar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog #exito class="aviso exito" aria-labelledby="exito-titulo" (close)="verConfirmacion()">
-    @if (confirmada(); as c) {
-      <div class="aviso-cuerpo">
-        <app-palomita [tamano]="112" />
-        <h2 id="exito-titulo">{{ c.correoEnviado ? 'Tu cotización ha sido exitosa' : 'Tu cotización quedó guardada' }}</h2>
-        <p>
-          <strong>{{ c.id }}</strong> · {{ c.producto }} · talla {{ c.talla }} · {{ c.cantidad }} {{ c.cantidad === 1 ? 'pieza' : 'piezas' }}
-        </p>
-        <p class="nota">{{ c.correoEnviado ? 'Ya la tiene nuestro equipo, que la revisará contigo.' : 'No pudimos enviar el correo. Anota tu folio para darle seguimiento.' }}</p>
-        <button type="button" class="boton principal" autofocus (click)="exito.close()">Entendido</button>
-      </div>
-    }
-  </dialog>
 } @else {
   <p class="vacio">No encontramos esa prenda. <a routerLink="/">Volver al catálogo</a></p>
 }

@@ -49,7 +49,7 @@
       <article class="cliente" [style.animation-delay.ms]="$index < 8 ? $index * 40 : 0">
         <div>
           <h3>{{ numero(c) }} · {{ c.producto }}</h3>
-          <p class="correo">Talla {{ c.talla }} · {{ detalleLineas(c.lineas) }} ({{ c.piezas }} {{ c.piezas === 1 ? 'pieza' : 'piezas' }})</p>
+          <p class="correo">{{ c.talla ? 'Talla ' + c.talla + ' · ' : '' }}{{ detalleLineas(c.lineas) }} ({{ c.piezas }} {{ c.piezas === 1 ? 'pieza' : 'piezas' }})</p>
           <p class="direccion">{{ c.fecha | date: 'dd/MM/yyyy HH:mm' }}</p>
         </div>
         <span class="pedidos">{{ c.total === null ? 'Por cotizar' : (c.total | currency: 'MXN' : 'symbol-narrow') }}</span>

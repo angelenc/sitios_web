@@ -34,7 +34,7 @@
       }
     </a>
     <a class="boton secundario pedido" routerLink="/carrito">Levantar pedido</a>
-    <a class="boton principal cotizar" routerLink="/" fragment="modelos">Cotizar</a>
+    <a class="boton principal cotizar" routerLink="/carrito">Cotizar</a>
   </div>
 </header>
 
@@ -45,13 +45,14 @@
 <footer class="pie" [attr.inert]="bienvenida() ? '' : null">
   <div class="pie-marca">
     <span class="marca-nombre">Uni +</span>
-    <p>Playeras polo en piqué y dry fit, con un bordado incluido. Elige el modelo, prueba sus colores y cotiza.</p>
+    <p>Polos, camisas, chamarras, equipo de trabajo y de cocina, y gorras, con un bordado incluido. Elige el modelo, prueba sus colores y cotiza.</p>
   </div>
 
   <nav class="pie-columna" aria-label="Catálogo">
     <h2>Catálogo</h2>
     <a routerLink="/" fragment="modelos">Todos los modelos</a>
     <a routerLink="/" fragment="materiales">Telas</a>
+    <a routerLink="/" fragment="anatomia">Anatomía de una camisa</a>
   </nav>
 
   <nav class="pie-columna" aria-label="Ayuda">

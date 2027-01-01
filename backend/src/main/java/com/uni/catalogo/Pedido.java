@@ -13,7 +13,10 @@ public class Pedido {
     @ManyToOne(optional = false) public Cliente cliente;
     @ManyToOne(optional = false) public Producto producto;
     @ManyToOne(optional = false) public Color color;
-    @ManyToOne(optional = false) public Talla talla;
+    /** La talla elegida; si se dieron número y letra, el número. Nula en las prendas sin talla (gorras). */
+    @ManyToOne public Talla talla;
+    /** La letra, solo cuando además se dio número. */
+    @ManyToOne public Talla tamano;
 
     /**
      * Número de cotización: el id de la primera línea. Todas las líneas (una por color) de una misma solicitud lo
@@ -30,4 +33,10 @@ public class Pedido {
     @Column(precision = 10, scale = 2) public BigDecimal precioUnitario;
 
     public Instant fecha = Instant.now();
+
+    /** «32», «M» o «32 / M», el mismo texto que manda la página; vacío si la prenda no lleva talla. */
+    public String textoTalla() {
+        if (talla == null) return "";
+        return tamano == null ? talla.nombre : talla.nombre + " / " + tamano.nombre;
+    }
 }

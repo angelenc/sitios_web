@@ -57,7 +57,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem clamp(1.25rem, 5vw, 4rem);
-  background: rgb(243 238 230 / 0.95);
+  background: var(--papel); /* opaco: al bajar se transparentaban las letras de la cinta */
   border-bottom: 1px solid var(--linea);
 }
 
@@ -303,5 +303,19 @@ main.entrando {
 @media (prefers-reduced-motion: reduce) {
   main.entrando {
     animation: none;
+  }
+}
+
+/* En pantallas de 320 px la cabecera se salía 14 px y toda la página se movía de lado */
+@media (max-width: 350px) {
+  .cabecera {
+    gap: 0.4rem;
+    padding-inline: 0.7rem;
+  }
+  .cabecera-derecha {
+    gap: 0.4rem;
+  }
+  .cabecera nav a {
+    padding-inline: 0.8rem;
   }
 }

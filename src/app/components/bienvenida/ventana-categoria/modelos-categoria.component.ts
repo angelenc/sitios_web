@@ -1,16 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
-import { Categoria, ColorProducto, Producto } from '../../../models/producto.model';
+import { ColorProducto, Producto, SECCIONES } from '../../../models/producto.model';
 import { CatalogoService } from '../../../services/catalogo.service';
 import { muestraOriginal } from '../../../utils/colores';
 import { muestraP3 } from '../../../utils/p3';
 import { PrendaRecortadaComponent } from '../../prenda-recortada/prenda-recortada.component';
-
-const RESUMEN: readonly [Categoria, string][] = [
-  ['Polos', 'polos'],
-  ['Camisas', 'camisas'],
-  ['Equipo alimenticio', 'de cocina'],
-  ['Gorras', 'gorras'],
-];
 
 /** Dos prendas de muestra en vitrina, con sus colores funcionando, y el recuento de todo el catálogo. */
 @Component({
@@ -190,7 +183,7 @@ export class ModelosCategoriaComponent {
 
   private readonly catalogo = inject(CatalogoService);
   protected readonly prendas = ['polo-trimen', 'camisa-elegant'].map((s) => this.catalogo.porSlug(s)!);
-  protected readonly resumen = RESUMEN.map(([categoria, nombre]) => ({ nombre, total: this.catalogo.productos.filter((p) => p.categoria === categoria).length }));
+  protected readonly resumen = SECCIONES.map((s) => ({ nombre: s.resumen, total: this.catalogo.productos.filter((p) => p.categoria === s.categoria).length }));
   protected readonly elegido = signal<Partial<Record<string, ColorProducto>>>({});
   protected readonly muestraOriginal = muestraOriginal;
   protected readonly muestraP3 = muestraP3;

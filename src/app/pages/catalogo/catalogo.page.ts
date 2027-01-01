@@ -1,23 +1,24 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Paso } from '../../components/bienvenida/ventana-categoria/apartados';
 import { VentanaCategoriaComponent } from '../../components/bienvenida/ventana-categoria/ventana-categoria.component';
+import { AnatomiaComponent } from '../../components/anatomia/anatomia.component';
 import { PrendaRecortadaComponent } from '../../components/prenda-recortada/prenda-recortada.component';
 import { EscribirComponent } from '../../components/motion/escribir.component';
 import { CineticaComponent } from '../../components/motion/cinetica.component';
 import { EscenarioComponent } from '../../components/escenario/escenario.component';
+import { CajaPolosComponent } from '../../components/caja-polos/caja-polos.component';
+import { CartelesComponent } from '../../components/carteles/carteles.component';
 import { GuiaTallasComponent } from '../../components/guia-tallas/guia-tallas.component';
 import { ContadorComponent } from '../../components/motion/contador.component';
-import { TercioInferiorComponent } from '../../components/motion/tercio-inferior.component';
-import { SolComponent } from '../../components/motion/sol.component';
 import { PalomitaComponent } from '../../components/motion/palomita.component';
 import { PreguntasComponent } from '../../components/preguntas/preguntas.component';
 import { RouterLink } from '@angular/router';
+import { AlVerDirective } from '../../directives/al-ver.directive';
 import { LuzEstudioDirective } from '../../directives/luz-estudio.directive';
-import { ColorProducto, Producto } from '../../models/producto.model';
+import { ColorProducto, Producto, SECCIONES } from '../../models/producto.model';
 import { CatalogoService } from '../../services/catalogo.service';
 import { muestraOriginal, tonoDeFondo } from '../../utils/colores';
 import { normalizar, valor } from '../../utils/texto';
-import { reducirMovimiento } from '../../utils/movimiento';
 import { muestraP3 } from '../../utils/p3';
 
 @Component({
@@ -28,14 +29,16 @@ import { muestraP3 } from '../../utils/p3';
     EscribirComponent,
     CineticaComponent,
     ContadorComponent,
-    TercioInferiorComponent,
-    SolComponent,
     GuiaTallasComponent,
+    CajaPolosComponent,
+    CartelesComponent,
     EscenarioComponent,
     VentanaCategoriaComponent,
     PalomitaComponent,
     PreguntasComponent,
+    AnatomiaComponent,
     LuzEstudioDirective,
+    AlVerDirective,
   ],
   templateUrl: './catalogo.page.html',
   styleUrl: './catalogo.page.scss',
@@ -47,7 +50,10 @@ export class CatalogoPage {
   protected readonly muestraOriginal = muestraOriginal;
   protected readonly muestraP3 = muestraP3;
   protected readonly tonoDeFondo = tonoDeFondo;
-  protected readonly categorias = ['Todas', 'Polos', 'Camisas', 'Equipo alimenticio', 'Gorras'];
+  protected readonly categorias = ['Todas', ...SECCIONES.map((s) => s.categoria)].map((nombre) => ({
+    nombre,
+    total: this.catalogo.productos.filter((p) => nombre === 'Todas' || p.categoria === nombre).length,
+  }));
   protected readonly materiales = ['Pique', 'Dry fit', '50% poliéster', '50% algodón', '1 bordado', 'Tallas 28 a 48'];
   protected readonly palabrasMateriales = ['Piqué.', 'Dry fit.', 'Algodón.', 'Poliéster.', 'Bordado.'];
   protected readonly titular = 'Vestir bien a tu equipo es cuidarlo.';
@@ -70,19 +76,29 @@ export class CatalogoPage {
   protected readonly tallas = new Set(this.catalogo.productos.flatMap((p) => p.tallas)).size;
   protected readonly colores = new Set(this.catalogo.productos.flatMap((p) => p.colores.map((c) => c.nombre))).size;
 
+  /** Camisas asomadas por las orillas: doce modelos distintos, de los que no tienen maniquí en la foto. */
+  protected readonly asomadas = ['comand', 'subem', 'trimen', 'activ', 'just', 'versa', 'payis', 'olimpia', 'uros', 'clintec', 'stuk', 'mariner'];
+  /** De sobra para la lista completa (las que no caben se recortan). La derecha va media vuelta adelantada: nunca coinciden. */
+  protected readonly orillas = [
+    { lado: 'izquierda', desde: 0 },
+    { lado: 'derecha', desde: 6 },
+  ].map(({ lado, desde }) => ({ lado, claves: Array.from({ length: 40 }, (_, i) => this.asomadas[(i + desde) % this.asomadas.length]) }));
+
   protected readonly texto = signal('');
   protected readonly categoria = signal('Todas');
   protected readonly resultados = computed(() => this.buscar(this.texto(), this.categoria()));
-  /** Resultados por sección: polos, camisas, equipo alimenticio y gorras (solo los grupos con prendas). */
-  protected readonly grupos = computed(() => {
-    const r = this.resultados();
-    return [
-      { clave: 'Polos', titulo: 'Playeras polo', prendas: r.filter((p) => p.categoria === 'Polos') },
-      { clave: 'Camisas', titulo: 'Camisas Oxford', prendas: r.filter((p) => p.categoria === 'Camisas') },
-      { clave: 'Alimenticio', titulo: 'Equipo alimenticio', prendas: r.filter((p) => p.categoria === 'Equipo alimenticio') },
-      { clave: 'Gorras', titulo: 'Gorras', prendas: r.filter((p) => p.categoria === 'Gorras') },
-    ].filter((g) => g.prendas.length);
-  });
+  /** Resultados por sección (solo las que tienen prendas). */
+  protected readonly grupos = computed(() =>
+    SECCIONES.map((s) => ({ clave: s.categoria.replaceAll(' ', '-'), titulo: s.titulo, prendas: this.resultados().filter((p) => p.categoria === s.categoria) })).filter(
+      (g) => g.prendas.length,
+    ),
+  );
+  /** Los filtros acompañan al bajar: al cambiar de sección se vuelve al principio de la lista. */
+  protected elegirCategoria(nombre: string, lista: HTMLElement): void {
+    this.categoria.set(nombre);
+    if (lista.getBoundingClientRect().top < 0) lista.scrollIntoView({ behavior: 'instant' });
+  }
+
   /** Mantiene cada selección ligada a su propia tarjeta. */
   private readonly variantes = signal<ReadonlyMap<string, ColorProducto>>(new Map());
 
@@ -109,22 +125,28 @@ export class CatalogoPage {
     });
   }
 
-  /** Prendas con recorte, que rotan en el escenario del hero con su lower third. */
-  private readonly destacados: Producto[] = this.catalogo.productos.filter((p) => !!p.recorte).slice(0, 5);
-  protected readonly indiceDestacado = signal(0);
-  protected readonly destacado = computed(() => this.destacados[this.indiceDestacado()]);
-  /** true mientras la prenda destacada se desvanece; la nueva entra con fundido al terminar. */
-  protected readonly ocultando = signal(false);
-
   /** true tras la primera entrada de las tarjetas: al filtrar o buscar ya no se repite. */
   protected readonly cargado = signal(false);
 
   /** true cuando «Cómo cotizar» entra en pantalla: ahí empieza a dibujarse el trazo de los iconos. */
   protected readonly pasosVisibles = signal(false);
 
+  private readonly filtros = viewChild.required<ElementRef<HTMLElement>>('filtros');
+
   constructor() {
     const destruir = inject(DestroyRef);
     afterNextRender(() => {
+      const filtros = this.filtros().nativeElement;
+      let antes = scrollY;
+      const alDesplazar = () => {
+        const avance = scrollY - antes;
+        if (Math.abs(avance) < 6) return; // temblor del dedo
+        antes = scrollY;
+        // solo cuando ya van pegados a la cabecera; en su sitio, al inicio de la lista, siempre se ven
+        filtros.classList.toggle('guardados', avance > 0 && filtros.previousElementSibling!.getBoundingClientRect().bottom < 0);
+      };
+      addEventListener('scroll', alDesplazar, { passive: true });
+      destruir.onDestroy(() => removeEventListener('scroll', alDesplazar));
       const pasos = document.getElementById('como-cotizar');
       if (pasos) {
         const observador = new IntersectionObserver(
@@ -140,32 +162,6 @@ export class CatalogoPage {
       }
       const entrada = window.setTimeout(() => this.cargado.set(true), 800);
       destruir.onDestroy(() => clearTimeout(entrada));
-      if (reducirMovimiento() || this.destacados.length < 2) return;
-      let pendiente = 0;
-      let descargando = false;
-      let fuera = false;
-      const cambiar = async () => {
-        if (descargando) return;
-        // La siguiente prenda se descarga antes de quitar la actual: con red lenta el marco se quedaba vacío
-        descargando = true;
-        const foto = new Image();
-        foto.src = this.destacados[(this.indiceDestacado() + 1) % this.destacados.length].recorte!;
-        await foto.decode().catch(() => undefined);
-        descargando = false;
-        if (fuera) return;
-        this.ocultando.set(true);
-        pendiente = window.setTimeout(() => {
-          this.indiceDestacado.update((i) => (i + 1) % this.destacados.length);
-          /* Breve pausa para que la prenda nueva nazca invisible y luego aparezca */
-          pendiente = window.setTimeout(() => this.ocultando.set(false), 40);
-        }, 300);
-      };
-      const id = window.setInterval(cambiar, 4500);
-      destruir.onDestroy(() => {
-        fuera = true;
-        clearInterval(id);
-        clearTimeout(pendiente);
-      });
     });
   }
 
@@ -175,14 +171,8 @@ export class CatalogoPage {
    */
   protected readonly transicion = signal<string | null>(null);
 
-  /** Colores de las tarjetas ya tocadas: se calculan en segundo plano solo para esas (generarlos todos bloquearía la página). */
-  protected readonly precargadas = signal<ReadonlyMap<string, readonly string[]>>(new Map());
-  protected readonly sinVariantes: readonly string[] = [];
-
-  protected precargar(p: Producto): void {
-    if (this.precargadas().has(p.slug)) return;
-    this.precargadas.update((m) => new Map(m).set(p.slug, p.colores.map((c) => c.hex)));
-  }
+  /** Colores de cada prenda: la tarjeta los descarga al quedar a la vista. */
+  protected readonly hexes = new Map(this.catalogo.productos.map((p) => [p.slug, p.colores.map((c) => c.hex)]));
 
   /** Vuelve la tarjeta a la foto original de la camisa. */
   protected restablecer(slug: string): void {

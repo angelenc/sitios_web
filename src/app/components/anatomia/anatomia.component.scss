@@ -1,0 +1,510 @@
+/* --cab es el alto de la cabecera fija (app.scss): 1rem arriba y abajo, el menú y su borde */
+:host {
+  --cab: 5.2rem;
+  display: block;
+}
+
+.rejilla-anatomia {
+  display: flex;
+  flex-direction: column;
+  max-width: 1400px;
+  margin: 0 auto;
+  /* abajo: la figura se detiene antes del pie de página */
+  padding: 0 clamp(1.25rem, 5vw, 4rem) clamp(4rem, 12svh, 8rem);
+}
+
+/* ---------- Relato ---------- */
+.relato {
+  min-width: 0;
+}
+.capitulo {
+  padding: 1.5rem 0 24svh;
+  scroll-margin-top: calc(var(--cab) + 50svh); /* debajo de la figura */
+}
+.fijo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1rem;
+  letter-spacing: -0.018em;
+  color: var(--tinta-2);
+}
+/* Cada capítulo es un tema con la misma jerarquía: tema, título, entrada y detalle. Letras muy juntas en los títulos */
+.tema {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+  font-size: var(--t-s);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--acento);
+}
+h2,
+h3 {
+  max-width: 11ch;
+  font-size: clamp(2.35rem, 1.1rem + 3.7vw, 4.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.055em;
+  color: var(--tinta);
+}
+.entrada {
+  max-width: 26ch;
+  font-family: var(--serif);
+  font-size: var(--t-l);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  color: var(--tinta);
+}
+p {
+  max-width: 46ch;
+  line-height: 1.45;
+}
+.rotulo-fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.figura-rotulo,
+.figura-vista {
+  font-size: var(--t-s);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--acento);
+}
+dl {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--t-s);
+  line-height: 1.35;
+
+  div {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--linea);
+  }
+  dt {
+    font-weight: 600;
+    color: var(--tinta);
+  }
+  dd {
+    margin: 0;
+  }
+}
+.mas {
+  color: var(--acento);
+  text-underline-offset: 3px;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.aclaracion {
+  font-size: var(--t-xs);
+  color: var(--tinta-3);
+}
+
+/* Palabras que señalan: texto, no botón */
+.parte,
+.parte:hover,
+.parte:active {
+  translate: none;
+  scale: none;
+}
+.parte {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: var(--tinta);
+  text-decoration: underline dotted var(--acento) 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+
+  &.encendida {
+    background: rgb(var(--acento-rgb) / 0.14);
+    text-decoration-style: solid;
+  }
+}
+.junto {
+  white-space: nowrap;
+}
+.nota {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.15rem;
+  padding: 0;
+  border: 1px solid var(--acento);
+  border-radius: 4px;
+  background: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+  color: var(--acento);
+  cursor: help;
+
+  /* Zona de toque mayor que el cuadrito */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.7rem;
+  }
+}
+.globo {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--tarjeta);
+  font-size: var(--t-s);
+  color: var(--tinta);
+}
+
+/* ---------- Figura ---------- */
+.figura {
+  order: -1;
+  position: sticky;
+  top: var(--cab);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 50svh;
+  min-height: 260px;
+  padding: 0.4rem 0 0.75rem;
+  background: var(--papel);
+}
+.marco {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radio);
+  background: radial-gradient(#9be3fb, #2fb0e3); /* el primer fondo de la escena, para que no salte al aparecer */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: -3px;
+  }
+}
+.lista .marco {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+canvas,
+.foto-camisa,
+.rotulos,
+.rotulos svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.foto-camisa {
+  object-fit: cover;
+  transition: opacity 0.3s ease;
+}
+canvas {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.lista canvas {
+  opacity: 1;
+}
+.lista .foto-camisa {
+  opacity: 0;
+}
+
+.rotulos {
+  pointer-events: none;
+}
+.figura:not(.lista) .rotulos {
+  display: none;
+}
+.guia {
+  opacity: 0;
+  stroke: var(--pavo);
+  stroke-width: 1.25;
+  fill: var(--pavo);
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); /* que se lea también sobre la tela negra */
+}
+.nombre-pieza {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.9);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--pavo);
+  opacity: 0;
+}
+.pista {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  max-width: none;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  font-size: var(--t-xs);
+  color: var(--tinta-2);
+  pointer-events: none;
+}
+
+.pastilla {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  padding: 0.25rem;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.92);
+  font-size: var(--t-s);
+  cursor: default;
+
+  &[hidden] {
+    display: none;
+  }
+  button {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button[aria-pressed='true'],
+  .bordar {
+    background: var(--pavo-profundo);
+    color: var(--acento-ink);
+  }
+  .bordar {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+
+    &.activo {
+      background: var(--pavo);
+      scale: 0.97;
+    }
+  }
+  output {
+    min-width: 9ch;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+}
+.segmentos,
+.vista {
+  display: flex;
+}
+.segmentos {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vista button {
+  padding: 0;
+  font-size: var(--t-m);
+}
+@media (max-width: 520px) {
+  .pastilla {
+    gap: 0.25rem;
+    font-size: var(--t-xs);
+
+    .segmentos button,
+    .bordar {
+      padding: 0 0.6rem;
+    }
+    .vista button {
+      min-width: 38px;
+    }
+    .vistas button {
+      min-width: 0;
+      padding: 0 0.5rem;
+    }
+    output {
+      min-width: 0;
+    }
+  }
+}
+@media (pointer: coarse) {
+  .pastilla button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (pointer: coarse) and (max-width: 520px) {
+  .pastilla .vista button {
+    min-width: 40px;
+  }
+}
+
+/* En celular la figura es chica: se gira con el dedo y la pastilla solo sale si trae algo más que el acercamiento */
+@media (max-width: 899.98px) {
+  .vista,
+  .pastilla:not(:has(.segmentos, .bordar)) {
+    display: none;
+  }
+}
+
+/* La vuelta necesita recorrido: el texto se queda bajo la figura y el título pasa por detrás */
+@media (max-width: 899.98px) {
+  .capitulo.prenda {
+    min-height: 170svh;
+  }
+  .prenda .fijo {
+    position: sticky;
+    top: calc(var(--cab) + 50svh - 7rem);
+  }
+}
+
+/* ---------- Índice lateral ---------- */
+.indice {
+  display: none;
+}
+
+/* ---------- Escritorio ---------- */
+@media (min-width: 900px) {
+  .rejilla-anatomia {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+  .capitulo {
+    min-height: 100svh;
+    padding: 0;
+    scroll-margin-top: var(--cab);
+  }
+  .capitulo.costura {
+    min-height: 200svh;
+  }
+  .capitulo.prenda {
+    min-height: 300svh;
+  }
+  .capitulo.piezas {
+    min-height: 230svh;
+  }
+  .capitulo.tejido {
+    min-height: 200svh;
+  }
+  .capitulo:not(.alto) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .alto .fijo {
+    position: sticky;
+    top: var(--cab);
+    min-height: calc(100svh - var(--cab));
+  }
+  .figura {
+    order: 0;
+    align-self: start;
+    top: calc(var(--cab) + 12px);
+    height: calc(100svh - var(--cab) - 24px);
+    padding: 0;
+  }
+}
+/* En pantallas bajas el texto largo no cabe fijo: pasa de largo */
+@media (min-width: 900px) and (max-height: 640px) {
+  .alto .fijo {
+    position: static;
+  }
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .indice {
+    position: fixed;
+    top: 50%;
+    left: 8px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    translate: 0 -50%;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
+
+    &.a-la-vista {
+      visibility: visible;
+      opacity: 1;
+    }
+    button {
+      display: flex;
+      align-items: center;
+      width: 40px;
+      height: 16px;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      translate: none;
+      scale: none;
+    }
+  }
+  .rayita {
+    width: 8px;
+    height: 2px;
+    background: var(--tinta-3);
+    transform-origin: left;
+    transform: scaleX(calc((8 + var(--extra, 0)) / 8));
+    transition: transform 0.12s var(--ease-salida);
+  }
+  .indice button[aria-current] .rayita {
+    background: var(--acento);
+    transform: scaleX(calc(min(36, 18 + var(--extra, 0)) / 8));
+  }
+  .indice-nombre {
+    position: absolute;
+    top: 0;
+    left: 44px;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background: var(--tinta);
+    font-size: var(--t-xs);
+    white-space: nowrap;
+    color: var(--papel);
+    opacity: 0;
+    pointer-events: none;
+
+    &.a-la-vista {
+      opacity: 1;
+    }
+  }
+}

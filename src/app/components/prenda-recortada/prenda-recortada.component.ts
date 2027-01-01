@@ -1,22 +1,20 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { CapaPrenda } from '../../models/producto.model';
-import { colorearPrenda, medirLuzDe, precargarVariantes } from '../../utils/colorear';
-
-const DURACION_FUNDIDO = 450;
+import { ahorraDatos, precargarVariante, varianteDe } from '../../utils/variantes';
 
 /**
  * Recorte real de la playera (con transparencia) sobre un campo cuadrado.
  * Con `color` muestra la variante: solo cambia el color base; franjas de otro tono, logos y botones se conservan.
  *
- * Cambio de color: dos capas completas. La nueva variante se genera y decodifica antes de mostrarse,
- * se funde encima de la actual (solo opacidad, nunca filtros) y al terminar reemplaza a la de abajo.
+ * Cambio de color: dos capas completas. La nueva variante viene pintada de antemano (utils/variantes.ts), se decodifica
+ * en la capa de arriba, aparece de golpe (sin fundido: el usuario pidió que sea inmediato) y luego pasa a la de abajo.
  * Nunca se ve una variante a medio pintar ni la foto original de paso.
  */
 @Component({
   selector: 'app-prenda-recortada',
   template: `
     <div class="cuerpo">
-      <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" (load)="cargada.set(true)" (error)="cargada.set(true)" />
+      <img #atras class="atras" [alt]="alt()" decoding="async" [attr.loading]="perezoso() ? 'lazy' : null" (load)="cargada.set(true)" (error)="reintentar()" />
       <img #frente class="frente" alt="" aria-hidden="true" decoding="async" />
     </div>
   `,
@@ -50,6 +48,10 @@ const DURACION_FUNDIDO = 450;
     }
     .atras:not([src]) {
       visibility: hidden;
+    }
+    /* Sin icono de imagen rota mientras se reintenta; con opacity su nombre sigue disponible para lectores de pantalla */
+    :host(.cargando) .atras {
+      opacity: 0;
     }
     .frente {
       position: absolute;
@@ -119,34 +121,36 @@ export class PrendaRecortadaComponent {
   readonly color = input<string | null>(null);
   /** Capas de la prenda y su color por variante. */
   readonly capas = input<readonly CapaPrenda[]>([]);
-  /** Colores a generar en segundo plano para que el cambio sea inmediato. */
+  /** Colores que se descargan en cuanto la prenda está a la vista, para que el cambio sea inmediato. */
   readonly variantes = input<readonly string[]>([]);
   /** En listas largas la imagen se descarga cuando la tarjeta está por verse. */
   readonly perezoso = input(false);
 
   private readonly atras = viewChild.required<ElementRef<HTMLImageElement>>('atras');
   private readonly frente = viewChild.required<ElementRef<HTMLImageElement>>('frente');
-  private fundido: Animation | null = null;
   private turno = 0;
+  private readonly aLaVista = signal(false);
   protected readonly cargada = signal(false);
   protected readonly pintando = signal(false);
 
   constructor() {
-    /* La luz de la prenda (lo pesado, en un worker) se mide al acercarse la tarjeta a la pantalla: así el primer
-       color que se toca ya solo tiene que pintar. */
+    /* Los colores (~40 KB cada uno) se piden cuando la tarjeta se queda a la vista, no al pasar de largo bajando. */
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     const destruir = inject(DestroyRef);
     afterNextRender(() => {
+      let espera = 0;
       const observador = new IntersectionObserver(
         ([e]) => {
-          if (!e.isIntersecting) return;
-          observador.disconnect();
-          void medirLuzDe(this.src()).catch(() => undefined);
+          clearTimeout(espera);
+          if (e.isIntersecting) espera = window.setTimeout(() => this.aLaVista.set(true), 200);
         },
-        { rootMargin: '600px 0px' },
+        { threshold: 0.25 },
       );
       observador.observe(host);
-      destruir.onDestroy(() => observador.disconnect());
+      destruir.onDestroy(() => {
+        clearTimeout(espera);
+        observador.disconnect();
+      });
     });
 
     effect(() => {
@@ -154,7 +158,7 @@ export class PrendaRecortadaComponent {
       const hex = this.color();
       const capas = this.capas();
       const turno = ++this.turno;
-      const destino = hex ? colorearPrenda(src, hex, capas) : Promise.resolve(src);
+      const destino = hex ? varianteDe(src, hex, capas) : Promise.resolve(src);
       this.pintando.set(!!hex);
       destino.then(
         (url) => {
@@ -169,18 +173,35 @@ export class PrendaRecortadaComponent {
     });
 
     effect(() => {
-      const hexes = this.variantes();
-      if (hexes.length) precargarVariantes(this.src(), hexes, this.capas());
+      if (!this.aLaVista() || ahorraDatos()) return;
+      for (const hex of this.variantes()) precargarVariante(this.src(), hex);
     });
+  }
+
+  private fallos = 0;
+
+  /** Una foto que no llega (red intermitente) se pide dos veces más antes de darse por perdida. */
+  protected reintentar(): void {
+    const atras = this.atras().nativeElement;
+    const url = atras.src;
+    if (this.fallos >= 2 || url.startsWith('blob:')) {
+      this.cargada.set(true);
+      return;
+    }
+    const turno = this.turno;
+    setTimeout(() => {
+      if (turno === this.turno) atras.src = `${this.src()}?reintento=${this.fallos}`;
+    }, 1500 * ++this.fallos);
   }
 
   private async mostrar(url: string, turno: number): Promise<void> {
     const atras = this.atras().nativeElement;
     const frente = this.frente().nativeElement;
-    this.terminarFundido();
-    if (atras.getAttribute('src') === url) return;
-
-    // Primera imagen: sin fundido, aparece ya completa
+    if (atras.getAttribute('src') === url) {
+      frente.removeAttribute('src');
+      return;
+    }
+    // Primera imagen: aparece ya completa
     if (!atras.getAttribute('src')) {
       atras.src = url;
       return;
@@ -193,32 +214,7 @@ export class PrendaRecortadaComponent {
     } catch {
       /* si no decodifica, se muestra igual al cargar */
     }
-    if (turno !== this.turno) return;
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.fijar(url);
-      return;
-    }
-    // La de abajo se queda opaca: con el mismo contorno equivale a un crossfade, sin transparentar a media mezcla
-    this.fundido = frente.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: DURACION_FUNDIDO,
-      easing: 'ease-in-out',
-      fill: 'forwards',
-    });
-    this.fundido.finished.then(() => turno === this.turno && this.terminarFundido()).catch(() => undefined);
-  }
-
-  /** Si hay un fundido en curso, la capa de arriba pasa abajo completa y la de arriba se vacía. */
-  private terminarFundido(): void {
-    const frente = this.frente().nativeElement;
-    const url = frente.getAttribute('src');
-    if (this.fundido) {
-      this.fundido.cancel();
-      this.fundido = null;
-      if (url) this.fijar(url);
-    } else if (url) {
-      frente.removeAttribute('src');
-    }
+    if (turno === this.turno) this.fijar(url);
   }
 
   /** Pasa `url` a la capa de abajo; la de arriba sigue visible hasta que la de abajo ya está decodificada. */

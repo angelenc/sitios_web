@@ -40,7 +40,8 @@ public class MisCotizacionesController {
 
     public record Resultado(String nombre, List<Cotizacion> cotizaciones) {}
 
-    private record Pendiente(String codigo, Instant vence, int intentos) {}
+    /** huella: Cifrador.huellaCodigo; el código no se guarda. */
+    private record Pendiente(byte[] huella, Instant vence, int intentos) {}
 
     private static final Duration VIGENCIA = Duration.ofMinutes(10);
     private static final Duration ENTRE_ENVIOS = Duration.ofSeconds(60);
@@ -48,6 +49,7 @@ public class MisCotizacionesController {
     private static final Duration VENTANA_ENVIOS = Duration.ofHours(1);
     private static final int MAX_ENVIOS = 5;
 
+    /** Por la huella del correo, como `envios`: en memoria no quedan correos. */
     private final Map<String, Pendiente> codigos = new ConcurrentHashMap<>();
     // shortcut: el freno de envíos vive en memoria; se pierde al reiniciar y no sirve con varios servidores.
     // Aparte de `codigos` para que agotar los intentos no lo borre. Solo se toca desde puedeEnviar.
@@ -56,22 +58,26 @@ public class MisCotizacionesController {
     private final ClienteRepository clientes;
     private final PedidoRepository pedidos;
     private final CotizacionCorreoService correo;
+    private final Cifrador cifrador;
 
-    public MisCotizacionesController(ClienteRepository clientes, PedidoRepository pedidos, CotizacionCorreoService correo) {
+    public MisCotizacionesController(ClienteRepository clientes, PedidoRepository pedidos, CotizacionCorreoService correo,
+                                     Cifrador cifrador) {
         this.clientes = clientes;
         this.pedidos = pedidos;
         this.correo = correo;
+        this.cifrador = cifrador;
     }
 
     /** Siempre 204, exista o no el correo: así nadie averigua quién es cliente. */
     @PostMapping("/codigo")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void pedirCodigo(@Valid @RequestBody PideCodigo p) {
-        var clave = p.correo().toLowerCase();
+        var clave = cifrador.indice(p.correo());
         // Se cuenta también a quien no es cliente, para que el freno no delate nada.
-        if (!puedeEnviar(clave) || clientes.findByCorreo(p.correo()).isEmpty()) return;
+        if (!puedeEnviar(clave) || clientes.findByCorreoIndice(clave).isEmpty()) return;
         var codigo = String.format("%06d", azar.nextInt(1_000_000));
-        codigos.put(clave, new Pendiente(codigo, Instant.now().plus(VIGENCIA), 0));
+        codigos.values().removeIf(c -> c.vence().isBefore(Instant.now()));
+        codigos.put(clave, new Pendiente(cifrador.huellaCodigo(clave, codigo), Instant.now().plus(VIGENCIA), 0));
         correo.enviarCodigo(p.correo(), codigo);
     }
 
@@ -91,18 +97,9 @@ public class MisCotizacionesController {
 
     @PostMapping
     Resultado consultar(@Valid @RequestBody Consulta c) {
-        var clave = c.correo().toLowerCase();
-        var pendiente = codigos.get(clave);
-        if (pendiente == null || pendiente.vence().isBefore(Instant.now()) || pendiente.intentos() >= MAX_INTENTOS) {
-            codigos.remove(clave);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
-        }
-        if (!MessageDigest.isEqual(pendiente.codigo().getBytes(), c.codigo().getBytes())) {
-            codigos.put(clave, new Pendiente(pendiente.codigo(), pendiente.vence(), pendiente.intentos() + 1));
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
-        }
-        codigos.remove(clave); // un código sirve una sola vez
-        var cliente = clientes.findByCorreo(c.correo())
+        var clave = cifrador.indice(c.correo());
+        if (!acierta(clave, c.codigo())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido");
+        var cliente = clientes.findByCorreoIndice(clave)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código incorrecto o vencido"));
         var lineas = pedidos.findByClienteIdOrderByFechaDesc(cliente.id).stream()
                 .collect(Collectors.groupingBy(p -> p.cotizacion != null ? p.cotizacion : p.id));
@@ -111,12 +108,24 @@ public class MisCotizacionesController {
         return new Resultado(cliente.nombre, lista);
     }
 
+    /** Gasta un intento, o el código si acierta. compute es atómico: una ráfaga en paralelo no consigue intentos de más. */
+    private boolean acierta(String clave, String codigo) {
+        var bien = new boolean[1];
+        codigos.computeIfPresent(clave, (k, p) -> {
+            if (p.vence().isBefore(Instant.now())) return null;
+            bien[0] = MessageDigest.isEqual(p.huella(), cifrador.huellaCodigo(clave, codigo));
+            if (bien[0] || p.intentos() + 1 >= MAX_INTENTOS) return null;
+            return new Pendiente(p.huella(), p.vence(), p.intentos() + 1);
+        });
+        return bien[0];
+    }
+
     private static Cotizacion agrupar(List<Pedido> filas) {
         var p = filas.get(0);
         var piezas = filas.stream().mapToInt(f -> f.cantidad == null ? 1 : f.cantidad).sum();
         var total = p.precioUnitario == null ? null : p.precioUnitario.multiply(BigDecimal.valueOf(piezas));
         return new Cotizacion(p.cotizacion != null ? p.cotizacion : p.id, p.tipo == null ? "cotizacion" : p.tipo,
-                p.producto.nombre, p.talla.nombre, piezas, total, p.fecha,
+                p.producto.nombre, p.textoTalla(), piezas, total, p.fecha,
                 filas.stream().map(f -> new Linea(f.color.nombre, f.cantidad)).toList());
     }
 }

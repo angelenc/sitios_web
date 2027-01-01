@@ -1,4 +1,4 @@
--- Datos de ejemplo: las 17 playeras polo, las 4 camisas Oxford, las 4 prendas de equipo alimenticio y las 3 gorras del catálogo del frontend (productos.data.ts).
+-- Datos de ejemplo: las 17 playeras polo, las 4 camisas Oxford, las 4 prendas de equipo alimenticio las 3 gorras, las 15 chamarras y chalecos y las 14 de equipo de trabajo del catálogo del frontend (src/app/data/).
 -- Se ejecuta en cada arranque: ON CONFLICT / NOT EXISTS evitan duplicados.
 INSERT INTO material (nombre) VALUES ('Dry fit'), ('Pique'), ('Gabardina'), ('Poliester-algodon') ON CONFLICT DO NOTHING;
 INSERT INTO color (nombre, hex) VALUES
@@ -34,7 +34,7 @@ INSERT INTO seed_polo VALUES
 INSERT INTO modelo (nombre) SELECT clave FROM seed_polo ON CONFLICT DO NOTHING;
 
 INSERT INTO producto (slug, nombre, modelo_id, material_id)
-SELECT 'polo-' || lower(s.clave), 'Playera Polo ' || s.clave, m.id, t.id
+SELECT 'polo-' || lower(s.clave), ' ' || s.clave, m.id, t.id
 FROM seed_polo s JOIN modelo m ON m.nombre = s.clave JOIN material t ON t.nombre = s.tela
 ON CONFLICT DO NOTHING;
 
@@ -156,7 +156,7 @@ ON CONFLICT DO NOTHING;
 
 DROP TABLE seed_cam;
 
--- Gorras (página 77 del catálogo: Moun, Albein y Gerou). Unisex: tallas de hombre y de mujer, como en el resto. Sin precio ("por cotizar").
+-- Gorras (página 77 del catálogo: Moun, Albein y Gerou). No llevan talla. Sin precio ("por cotizar").
 -- sin = color que no se ofrece como variante (Gerou es negra: ese color ya se ve con «Predeterminado»).
 INSERT INTO material (nombre) VALUES ('Tela por confirmar') ON CONFLICT DO NOTHING;
 CREATE TEMP TABLE IF NOT EXISTS seed_gor (clave varchar(50), nombre varchar(80), sin varchar(50));
@@ -177,9 +177,9 @@ JOIN producto p ON p.slug = 'gorra-' || s.clave
 JOIN color c ON c.nombre IN ('Azul', 'Naranja', 'Amarillo', 'Verde', 'Rojo', 'Negro', 'Original') AND c.nombre <> s.sin
 ON CONFLICT DO NOTHING;
 
-INSERT INTO producto_talla (producto_id, talla_id)
-SELECT p.id, t.id FROM seed_gor s JOIN producto p ON p.slug = 'gorra-' || s.clave JOIN talla t ON TRUE
-ON CONFLICT DO NOTHING;
+-- Bases creadas antes: se quitan las tallas de las gorras y la talla del pedido deja de ser obligatoria.
+DELETE FROM producto_talla WHERE producto_id IN (SELECT id FROM producto WHERE slug LIKE 'gorra-%');
+ALTER TABLE pedido ALTER COLUMN talla_id DROP NOT NULL;
 
 INSERT INTO imagen (url, por_defecto, producto_id, color_id)
 SELECT '/gorras/' || s.clave || '.jpg', true, p.id, c.id FROM seed_gor s
@@ -194,3 +194,71 @@ JOIN color c ON c.nombre = 'Original'
 ON CONFLICT DO NOTHING;
 
 DROP TABLE seed_gor;
+
+-- Chamarras y chalecos (Sección 4, páginas 21 a 35) y equipo de trabajo (Sección 2, páginas 40 a 52 y 72). Unisex, sin precio
+-- ("por cotizar"). foto = carpeta/clave en public/. sin = colores que no se ofrecen, separados por comas: el de fábrica y los
+-- que el catálogo no trae. «Sin modelo»: el catálogo no les da nombre.
+INSERT INTO material (nombre) VALUES ('Mezclilla') ON CONFLICT DO NOTHING;
+CREATE TEMP TABLE IF NOT EXISTS seed_nuevas (slug varchar(50), nombre varchar(80), modelo varchar(50), tela varchar(50), foto varchar(80), sin varchar(80));
+DELETE FROM seed_nuevas;
+INSERT INTO seed_nuevas VALUES
+  ('chamarra-onefort', 'Chamarra Onefort', 'Onefort', 'Poliester-algodon', 'chamarras/onefort', 'Negro'),
+  ('chamarra-dimens', 'Chamarra Dimens', 'Dimens', 'Poliester-algodon', 'chamarras/dimens', 'Negro'),
+  ('chamarra-transpo', 'Chamarra Transpo', 'Transpo', 'Tela por confirmar', 'chamarras/transpo', 'Negro'),
+  ('chamarra-paris', 'Chamarra Paris', 'Paris', 'Poliester-algodon', 'chamarras/paris', ''),
+  ('chamarra-fresh', 'Chamarra Fresh', 'Fresh', 'Tela por confirmar', 'chamarras/fresh', ''),
+  ('chamarra-coold', 'Chamarra Coold', 'Coold', 'Poliester-algodon', 'chamarras/coold', 'Negro'),
+  ('chamarra-dompay', 'Chamarra Dompay', 'Dompay', 'Tela por confirmar', 'chamarras/dompay', 'Negro'),
+  ('chamarra-impala', 'Chamarra Impala', 'Impala', 'Poliester-algodon', 'chamarras/impala', ''),
+  ('chamarra-summer', 'Chamarra Summer', 'Summer', 'Poliester-algodon', 'chamarras/summer', 'Negro'),
+  ('chamarra-onix', 'Chamarra Onix', 'Onix', 'Poliester-algodon', 'chamarras/onix', 'Negro'),
+  ('chamarra-naski', 'Chamarra Naski', 'Naski', 'Poliester-algodon', 'chamarras/naski', 'Rojo'),
+  ('chamarra-freener', 'Chamarra Freener', 'Freener', 'Tela por confirmar', 'chamarras/freener', 'Negro'),
+  ('chaleco-capity', 'Chaleco Capity', 'Capity', 'Poliester-algodon', 'chamarras/capity', 'Negro'),
+  ('chaleco-mesum', 'Chaleco Mesum', 'Mesum', 'Poliester-algodon', 'chamarras/mesum', 'Negro'),
+  ('chaleco-minet', 'Chaleco Minet', 'Minet', 'Gabardina', 'chamarras/minet', 'Negro'),
+  ('overol-fersa', 'Overol Completo Fersa', 'Fersa', 'Poliester-algodon', 'trabajo/fersa', 'Negro'),
+  ('overol-reicer', 'Overol Completo Reicer', 'Reicer', 'Poliester-algodon', 'trabajo/reicer', 'Negro'),
+  ('camisola-hoont', 'Camisola Industrial Hoont', 'Hoont', 'Tela por confirmar', 'trabajo/hoont', 'Negro'),
+  ('camisola-vigi', 'Camisola para Seguridad Vigi', 'Vigi', 'Poliester-algodon', 'trabajo/vigi', ''),
+  ('bata-estradir', 'Bata Industrial Estradir', 'Estradir', 'Poliester-algodon', 'trabajo/estradir', 'Azul'),
+  ('camisola-fogel', 'Camisola Industrial Fogel', 'Fogel', 'Tela por confirmar', 'trabajo/fogel', 'Azul'),
+  ('bata-goodin', 'Bata de Laboratorio Goodin', 'Goodin', 'Tela por confirmar', 'trabajo/goodin', ''),
+  ('bata-oster', 'Bata Industrial Oster', 'Oster', 'Poliester-algodon', 'trabajo/oster', 'Azul,Negro'),
+  ('chaleco-seguridad-lima', 'Chaleco de Seguridad Lima', 'Sin modelo', 'Tela por confirmar', 'trabajo/seguridad-lima', 'Azul,Amarillo,Verde,Rojo,Negro'),
+  ('chaleco-seguridad-marino', 'Chaleco de Seguridad Marino', 'Sin modelo', 'Tela por confirmar', 'trabajo/seguridad-marino', 'Azul,Amarillo,Rojo,Negro'),
+  ('bata-cargo', 'Bata con Bolsa de Cargo', 'Sin modelo', 'Tela por confirmar', 'trabajo/cargo', 'Negro'),
+  ('pantalon-mezclilla', 'Pantalón Recto de Mezclilla', 'Sin modelo', 'Mezclilla', 'trabajo/mezclilla', 'Naranja,Amarillo,Verde,Rojo'),
+  ('pantalon-recto-cargo', 'Pantalón Recto con Bolsa de Cargo', 'Sin modelo', 'Tela por confirmar', 'trabajo/recto-cargo', 'Negro'),
+  ('filipina-odevalo', 'Filipina Odevalo', 'Odevalo', 'Poliester-algodon', 'trabajo/odevalo', 'Negro');
+
+INSERT INTO modelo (nombre) SELECT DISTINCT modelo FROM seed_nuevas ON CONFLICT DO NOTHING;
+
+INSERT INTO producto (slug, nombre, modelo_id, material_id)
+SELECT s.slug, s.nombre, m.id, t.id
+FROM seed_nuevas s JOIN modelo m ON m.nombre = s.modelo JOIN material t ON t.nombre = s.tela
+ON CONFLICT DO NOTHING;
+
+INSERT INTO producto_color (producto_id, color_id)
+SELECT p.id, c.id FROM seed_nuevas s
+JOIN producto p ON p.slug = s.slug
+JOIN color c ON c.nombre IN ('Azul', 'Naranja', 'Amarillo', 'Verde', 'Rojo', 'Negro', 'Original') AND c.nombre <> ALL (string_to_array(s.sin, ','))
+ON CONFLICT DO NOTHING;
+
+INSERT INTO producto_talla (producto_id, talla_id)
+SELECT p.id, t.id FROM seed_nuevas s JOIN producto p ON p.slug = s.slug JOIN talla t ON TRUE
+ON CONFLICT DO NOTHING;
+
+INSERT INTO imagen (url, por_defecto, producto_id, color_id)
+SELECT '/' || s.foto || '.jpg', true, p.id, c.id FROM seed_nuevas s
+JOIN producto p ON p.slug = s.slug
+JOIN color c ON c.nombre = 'Original'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO imagen (url, por_defecto, producto_id, color_id)
+SELECT '/' || replace(s.foto, '/', '-recorte/') || '.webp', false, p.id, c.id FROM seed_nuevas s
+JOIN producto p ON p.slug = s.slug
+JOIN color c ON c.nombre = 'Original'
+ON CONFLICT DO NOTHING;
+
+DROP TABLE seed_nuevas;

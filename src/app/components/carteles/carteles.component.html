@@ -1,0 +1,33 @@
+<section class="carteles" [class.a-la-vista]="aLaVista()" aria-labelledby="carteles-titulo">
+  <!-- Hilo de oro: el trazo entero, apenas visible, y encima la luz que lo recorre, de la estela ancha al núcleo -->
+  <svg class="oro" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <path id="hilo-oro" pathLength="1" [attr.d]="hilo" />
+    </defs>
+    <use href="#hilo-oro" class="trazo" />
+    <use href="#hilo-oro" class="luz estela" />
+    <use href="#hilo-oro" class="luz brillo" />
+    <use href="#hilo-oro" class="luz nucleo" />
+  </svg>
+  <header>
+    <h2 id="carteles-titulo">Cinco para vestir a tu equipo.</h2>
+    <a routerLink="/" fragment="modelos">Ver todos los modelos</a>
+  </header>
+  <ul>
+    @for (c of carteles; track c.slug) {
+      <li>
+        <a class="cartel {{ c.fondo }}" [routerLink]="['/producto', c.slug]" [attr.aria-label]="c.prenda.nombre + ', ' + c.prenda.colores.length + ' colores'">
+          <span class="titulo">{{ c.arriba }}<b>{{ c.nombre }}</b></span>
+          <span class="dato">{{ c.prenda.colores.length }} colores</span>
+          <span class="letras" aria-hidden="true">
+            @for (renglon of c.letras; track $index) {
+              <span>@for (l of renglon.split(''); track $index) {<i>{{ l }}</i>}</span>
+            }
+          </span>
+          <img [src]="c.prenda.recorte ?? c.prenda.foto" alt="" width="800" height="1000" loading="lazy" decoding="async" />
+          <span class="pie">{{ c.bordados }} {{ c.bordados === 1 ? 'bordado incluido' : 'bordados incluidos' }}<b>Ver la prenda</b></span>
+        </a>
+      </li>
+    }
+  </ul>
+</section>

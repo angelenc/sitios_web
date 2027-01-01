@@ -1,0 +1,27 @@
+# EJEMPLO. Copia este archivo como <tu usuario>/.uni-mas/claves.properties, FUERA del proyecto y de OneDrive, y pon tus valores.
+# Lo lee el perfil local: --spring.profiles.active=local
+# En la URL de la base: ?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+spring.datasource.url=CAMBIAR
+spring.datasource.username=CAMBIAR
+spring.datasource.password=CAMBIAR
+
+# Correo (Gmail). La clave NO es tu contraseña de Gmail: es una "clave de aplicación" de 16 letras.
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=CAMBIAR
+spring.mail.password=CAMBIAR
+# Copia para quien levanta el servicio (en la prueba, tu mismo correo)
+app.correo-servicio=CAMBIAR
+# Correo de prueba: déjala con tu correo para probar en local; vacía en producción.
+app.correo-prueba=
+# Orígenes web permitidos (variable CORS_ORIGENES en producción, con el dominio real); por defecto, cualquier puerto de localhost.
+# app.cors.origenes=http://localhost:*
+
+# Cifrado de datos personales. GUARDA UNA COPIA fuera de este equipo: sin estas claves los datos no se recuperan.
+# Cómo crear una clave: docs/modelo-encriptacion.md, sección 5.
+app.cifrado.claves=k1:CAMBIAR
+app.cifrado.activa=k1
+app.cifrado.indice=CAMBIAR
+# Acceso del equipo a la sección de clientes
+app.admin.usuario=CAMBIAR
+app.admin.clave=CAMBIAR

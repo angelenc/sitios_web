@@ -1,0 +1,66 @@
+<p class="marca" aria-hidden="true">Uni <span>+</span></p>
+<p class="estilo"><span>Playera</span> <span>polo</span></p>
+
+<div class="cintas" aria-hidden="true">
+  @for (cinta of cintas; track $index) {
+    <p>
+      @for (t of cinta; track $index) {
+        <span>{{ t }}</span>
+      }
+    </p>
+  }
+</div>
+
+<svg class="fondo-caja" viewBox="0 0 448 561" aria-hidden="true" focusable="false">
+  <path d="M102 306 L225 282 L348 306 L225 326 Z" />
+</svg>
+
+<!-- Todo lo que baja de este borde queda oculto: así las prendas salen de dentro de la caja -->
+<div class="boca">
+  @for (p of prendas; track p.slug; let i = $index) {
+    <a class="prenda" [class.derecha]="i === 1" [routerLink]="['/producto', p.slug]" [attr.aria-label]="'Ver ' + p.nombre">
+      <span class="flota">
+        <img [src]="p.recorte" alt="" width="800" height="1000" fetchpriority="high" />
+        <svg class="gancho" viewBox="0 0 800 1000" aria-hidden="true" focusable="false">
+          <clipPath [attr.id]="'cuello-' + p.slug"><path [attr.d]="p.cuello" /></clipPath>
+          <g [attr.clip-path]="'url(#cuello-' + p.slug + ')'">
+            @if (p.forro) {
+              <!-- a esta foto le falta un trozo del forro bajo el cuello -->
+              <rect x="330" y="120" width="135" height="26" [attr.fill]="p.forro" />
+            }
+            <path class="madera" d="M400 112 C420 112 470 140 520 172 L512 200 C470 172 425 150 400 150 C375 150 330 172 288 200 L280 172 C330 140 380 112 400 112 Z" />
+          </g>
+          <path class="metal" d="M400 128 V72 C400 58 422 56 422 36 C422 10 384 10 384 34" />
+        </svg>
+      </span>
+    </a>
+  }
+</div>
+
+<svg class="caja" viewBox="0 0 448 561" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="caja-izq" x1="0" x2="1"><stop stop-color="#d9aa6c" /><stop offset="1" stop-color="#efcf9f" /></linearGradient>
+    <linearGradient id="caja-der" x1="0" x2="1"><stop stop-color="#f0d2a5" /><stop offset="1" stop-color="#c98f4c" /></linearGradient>
+  </defs>
+  <path fill="url(#caja-izq)" d="M102 306 L225 326 V462 L102 433 Z" />
+  <path fill="url(#caja-der)" d="M225 326 L348 306 V433 L225 462 Z" />
+  <path class="sombra" d="M102 306 L225 326 L348 306 V322 L225 372 L102 322 Z" />
+  <path class="solapa izquierda" d="M102 304 L225 326 L193 368 L71 341 Z" />
+  <path class="solapa" d="M348 304 L225 326 L257 368 L379 341 Z" />
+</svg>
+
+<dl class="fibras">
+  @for (f of fibras; track f.fibra) {
+    <div>
+      <dt>{{ f.fibra }}</dt>
+      <dd>{{ f.cuanto }}</dd>
+    </div>
+  }
+</dl>
+<p class="tela">{{ tela }}</p>
+
+<div class="cerca" aria-hidden="true">
+  @for (p of prendas; track p.slug) {
+    <img [src]="p.recorte" alt="" width="800" height="1000" />
+  }
+</div>

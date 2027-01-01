@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Uni +</title>
+  <defs>
+    <linearGradient id="tela" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#2c55b0"/><stop offset="1" stop-color="#241a66"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="#fff"/>
+  <g transform="translate(-11.6 18.4) scale(.0725)" fill="#0b2cf5" stroke="#0b2cf5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="16" d="M300 155C240 215 195 320 195 430C195 540 260 612 362 612C470 612 530 520 530 370C530 240 510 140 492 75L480 78C500 150 512 250 512 370C512 500 455 595 365 595C285 595 243 530 243 430C243 330 268 230 306 162Z"/>
+    <circle cx="884" cy="282" r="12" stroke-width="16"/>
+    <path fill="none" stroke-width="34" d="M588 405C605 355 643 335 647 375C650 420 634 480 626 528C650 450 700 370 732 373C772 378 722 470 732 503C742 530 782 522 806 480M850 345C835 400 810 470 826 503C846 533 900 490 928 412"/>
+  </g>
+  <g transform="translate(-23.6 -4.6) scale(.0585)">
+    <path fill="#e9c78f" d="M990 118L1330 140C1430 160 1475 240 1468 330L1424 672L1100 650C990 640 950 560 958 470Z"/>
+    <path fill="url(#tela)" d="M938 170L1340 130C1400 125 1440 190 1447 280L1477 620L1150 662C1050 670 1000 610 990 520Z"/>
+    <path fill="none" stroke="#45bdf0" stroke-width="17" stroke-dasharray="46 24" d="M962 193L1335 155C1385 152 1415 200 1424 285L1452 600L1150 638C1065 645 1022 595 1012 515Z"/>
+    <circle cx="1208" cy="395" r="178" fill="none" stroke="#fff" stroke-width="15"/>
+    <g fill="#fff"><circle cx="1220" cy="300" r="33"/><circle cx="1113" cy="378" r="33"/><circle cx="1298" cy="410" r="33"/><circle cx="1187" cy="492" r="33"/></g>
+    <g stroke-linecap="round" stroke-width="44"><path stroke="#0f8fc0" d="M1220 312L1188 480"/><path stroke="#18a9dc" d="M1122 379L1290 408"/></g>
+  </g>
+</svg>

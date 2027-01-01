@@ -34,15 +34,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** Seguridad de punta a punta por HTTP. Cada prueba sale de su propia IP (127.0.0.x) para no compartir los límites. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "app.cifrado.clave=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", // solo para esta base temporal
+        // claves solo para esta base temporal
+        "app.cifrado.claves=k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "app.cifrado.indice=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
         "app.admin.usuario=equipo", "app.admin.clave=clave-de-prueba",
         "app.correo-prueba=", "app.correo-servicio=servicio@correo.example",
         "app.cors.origenes=https://uni.example"})
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class SeguridadTest {
     private static final EmbeddedPostgres PG = iniciar();
 
     @LocalServerPort int puerto;
     @Autowired JdbcTemplate jdbc;
+    @Autowired Cifrador cifrador;
     @MockitoBean JavaMailSender smtp;
 
     private static EmbeddedPostgres iniciar() {
@@ -205,6 +208,104 @@ class SeguridadTest {
         assertThat(h.firstValue("X-Content-Type-Options")).hasValue("nosniff");
         assertThat(h.firstValue("Referrer-Policy")).hasValue("no-referrer");
         assertThat(h.firstValue("Content-Security-Policy")).hasValue("default-src 'none'; frame-ancestors 'none'");
+    }
+
+    @Test
+    void elMismoCorreoConMayusculasEsElMismoCliente() throws Exception {
+        assertThat(post(14, "/api/pedidos", pedido("mayus@correo.example"))).isEqualTo(201);
+        assertThat(post(14, "/api/pedidos", pedido("Mayus@Correo.example"))).isEqualTo(201);
+        var indice = cifrador.indice("mayus@correo.example");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cliente WHERE correo_indice = ?", Integer.class, indice)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido p JOIN cliente c ON c.id = p.cliente_id WHERE c.correo_indice = ?",
+                Integer.class, indice)).isEqualTo(2);
+    }
+
+    @Test
+    void unaRafagaEnParaleloNoConsigueIntentosDeMas() throws Exception {
+        post(15, "/api/pedidos", pedido("rafaga@correo.example"));
+        post(15, "/api/mis-cotizaciones/codigo", "{\"correo\":\"rafaga@correo.example\"}");
+        var bueno = codigoEnviado();
+        var malo = bueno.equals("000000") ? "111111" : "000000";
+        var cuerpo = "{\"correo\":\"rafaga@correo.example\",\"codigo\":\"%s\"}";
+        try (var hilos = java.util.concurrent.Executors.newFixedThreadPool(10)) {
+            var tareas = new java.util.ArrayList<java.util.concurrent.Callable<Integer>>();
+            for (int i = 0; i < 10; i++) tareas.add(() -> post(15, "/api/mis-cotizaciones", cuerpo.formatted(malo)));
+            for (var f : hilos.invokeAll(tareas)) assertThat(f.get()).isEqualTo(401);
+        }
+        assertThat(post(15, "/api/mis-cotizaciones", cuerpo.formatted(bueno))).isEqualTo(401);
+    }
+
+    @Test
+    void cancelarBorraLosDatosYConservaElPedido() throws Exception {
+        post(16, "/api/pedidos", pedido("cancela@correo.example"));
+        var id = jdbc.queryForObject("SELECT id FROM cliente WHERE correo_indice = ?", Long.class, cifrador.indice("cancela@correo.example"));
+        assertThat(pedir(16, "DELETE", "/api/clientes/" + id, "").statusCode()).isEqualTo(401);
+        var token = "Bearer " + pedir(16, "POST", "/api/equipo/sesion", acceso("clave-de-prueba")).body().replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+        assertThat(pedir(16, "DELETE", "/api/clientes/" + id, "", "Authorization", token).statusCode()).isEqualTo(204);
+        assertThat(jdbc.queryForMap("SELECT nombre, correo, direccion, correo_indice FROM cliente WHERE id = ?", id).values()).containsOnlyNulls();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido WHERE cliente_id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(pedir(16, "GET", "/api/pedidos", "", "Authorization", token).statusCode()).isEqualTo(200);
+        assertThat(pedir(16, "GET", "/api/clientes", "", "Authorization", token).body()).doesNotContain("\"id\":" + id + ",", "correoIndice");
+        assertThat(pedir(16, "DELETE", "/api/clientes/" + id, "", "Authorization", token).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void frenaLasLecturasEnMasaYLosCuerposSinTamano() throws Exception {
+        for (int i = 0; i < 120; i++) pedir(17, "GET", "/api/productos/no-existe", "");
+        assertThat(pedir(17, "GET", "/api/productos/no-existe", "").statusCode()).isEqualTo(429);
+        try (var http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).localAddress(InetAddress.getByName("127.0.0.18")).build()) {
+            var r = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + puerto + "/api/pedidos")).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream("{}".getBytes()))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(r.statusCode()).isEqualTo(411);
+        }
+    }
+
+    @Test
+    void unCorreoQueFallaNoDejaLaDireccionEnElRegistro(org.springframework.boot.test.system.CapturedOutput salida) throws Exception {
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("rechazado secreto@correo.example")).when(smtp).send(any(MimeMessage.class));
+        assertThat(post(19, "/api/pedidos", pedido("secreto@correo.example"))).isEqualTo(201);
+        assertThat(salida.getAll()).contains("MailSendException").doesNotContain("secreto@correo.example");
+    }
+
+    /** sql/usuario-app.sql alcanza para lo que hace el servidor y para nada más. */
+    @Test
+    void elUsuarioDeLaBaseNoPuedeTocarTablasNiPrecios() throws Exception {
+        try (var c = PG.getPostgresDatabase().getConnection(); var s = c.createStatement()) {
+            s.execute("CREATE ROLE uni_app LOGIN");
+            s.execute(java.nio.file.Files.readString(java.nio.file.Path.of("sql/usuario-app.sql")));
+            s.execute("SET ROLE uni_app");
+            s.execute("INSERT INTO cliente (nombre) VALUES (NULL)");
+            s.execute("UPDATE pedido SET cotizacion = cotizacion");
+            s.executeQuery("SELECT p.id FROM producto p JOIN producto_talla t ON t.producto_id = p.id JOIN imagen i ON i.producto_id = p.id").close();
+            for (var prohibido : new String[] {"DROP TABLE cliente", "DELETE FROM cliente", "UPDATE producto SET precio = 1", "CREATE TABLE x (id int)",
+                    "ALTER TABLE cliente ADD x int", "TRUNCATE pedido"})
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> s.execute(prohibido)).as(prohibido).isInstanceOf(java.sql.SQLException.class);
+        }
+    }
+
+    @Test
+    void seAceptaNumeroLetraOAmbos() throws Exception {
+        for (var talla : new String[] {"32", "M", "32 / M"}) {
+            var r = pedir(20, "POST", "/api/pedidos", pedido("tallas@correo.example").replace("\"talla\":\"32\"", "\"talla\":\"" + talla + "\""));
+            assertThat(r.statusCode()).as(talla).isEqualTo(201);
+            assertThat(r.body()).contains("\"talla\":\"" + talla + "\"");
+        }
+        for (var mala : new String[] {"32 / 34", "M / 32", "M / G", "32 / ", "32 / M / G", "99"})
+            assertThat(post(21, "/api/pedidos", pedido("tallas@correo.example").replace("\"talla\":\"32\"", "\"talla\":\"" + mala + "\""))).as(mala).isEqualTo(400);
+        post(20, "/api/mis-cotizaciones/codigo", "{\"correo\":\"tallas@correo.example\"}");
+        assertThat(pedir(20, "POST", "/api/mis-cotizaciones", "{\"correo\":\"tallas@correo.example\",\"codigo\":\"" + codigoEnviado() + "\"}").body())
+                .contains("\"talla\":\"32 / M\"");
+    }
+
+    @Test
+    void lasGorrasSePidenSinTalla() throws Exception {
+        var gorra = pedido("gorra@correo.example").replace("polo-trimen", "gorra-moun").replace("\"talla\":\"32\"", "\"talla\":\"\"");
+        var r = pedir(22, "POST", "/api/pedidos", gorra);
+        assertThat(r.statusCode()).isEqualTo(201);
+        assertThat(r.body()).contains("\"talla\":\"\"");
+        // Una prenda con tallas la sigue exigiendo
+        assertThat(post(22, "/api/pedidos", pedido("gorra@correo.example").replace("\"talla\":\"32\"", "\"talla\":\"\""))).isEqualTo(400);
     }
 
     private String codigoEnviado() {

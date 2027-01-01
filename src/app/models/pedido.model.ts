@@ -19,7 +19,7 @@ export interface LineaCotizacion {
   cantidad: number;
 }
 
-/** «cotizacion» = consulta sin compromiso; «pedido» = pedido levantado desde la ficha o el carrito. */
+/** «cotizacion» = consulta sin compromiso; «pedido» = pedido en firme. Los dos salen del carrito. */
 export type TipoSolicitud = 'cotizacion' | 'pedido';
 
 export interface Cotizacion {
@@ -49,7 +49,9 @@ export interface PedidoApi {
   tipo: TipoSolicitud | null;
   producto: { nombre: string };
   color: { nombre: string };
-  talla: { nombre: string };
+  talla: { nombre: string } | null; // nula en las gorras
+  /** La letra, cuando además se eligió número. */
+  tamano?: { nombre: string } | null;
   cantidad: number | null;
   precioUnitario: number | null;
   cliente: Cliente;
@@ -74,7 +76,7 @@ export interface ItemCarrito {
   id: string;
   slug: string;
   nombre: string;
-  /** Vacía mientras no se elige: se puede elegir en la ficha o ya en el carrito. */
+  /** «32», «M» o «32 / M» (utils/tallas.ts). Vacía mientras no se elige: se puede elegir en la ficha o ya en el carrito. */
   talla: string;
   lineas: LineaCotizacion[];
   /** Piezas de la prenda (la suma de `lineas`). */

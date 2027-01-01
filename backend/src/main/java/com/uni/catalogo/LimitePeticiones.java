@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -25,6 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class LimitePeticiones extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(LimitePeticiones.class);
+
     private record Limite(int maximo, Duration ventana) {}
 
     private record Cuenta(long fin, int total) {}
@@ -32,6 +36,8 @@ public class LimitePeticiones extends OncePerRequestFilter {
     private static final Limite PEDIDOS = new Limite(10, Duration.ofHours(1));
     private static final Limite CODIGOS = new Limite(5, Duration.ofHours(1));
     private static final Limite CONSULTAS = new Limite(30, Duration.ofHours(1));
+    /** La página pide el catálogo una vez por carga; frena a quien quiera saturar la base. */
+    private static final Limite LECTURAS = new Limite(120, Duration.ofMinutes(1));
     private static final Limite FALLOS_CLAVE = new Limite(5, Duration.ofMinutes(15));
     private static final long MAX_CUERPO = 64 * 1024;
     /** Cada cuántas peticiones se borran las cuentas vencidas. */
@@ -52,7 +58,11 @@ public class LimitePeticiones extends OncePerRequestFilter {
             cadena.doFilter(req, res);
             return;
         }
-        // shortcut: solo se mira Content-Length; un cuerpo «chunked» (sin él) pasa. Para cerrarlo, limitar en el proxy.
+        // Sin Content-Length («chunked») no se sabe el tamaño: no se acepta. Los navegadores siempre lo mandan.
+        if (req.getHeader("Transfer-Encoding") != null) {
+            if (conCors(req, res)) res.setStatus(HttpServletResponse.SC_LENGTH_REQUIRED);
+            return;
+        }
         if (req.getMethod().equals("POST") && req.getContentLengthLong() > MAX_CUERPO) {
             if (conCors(req, res)) res.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
             return;
@@ -69,8 +79,9 @@ public class LimitePeticiones extends OncePerRequestFilter {
             case "/api/mis-cotizaciones" -> CONSULTAS;
             default -> null;
         };
-        var publica = limite != null
-                || req.getMethod().equals("GET") && (ruta.equals("/api/productos") || ruta.startsWith("/api/productos/"));
+        var lectura = req.getMethod().equals("GET") && (ruta.equals("/api/productos") || ruta.startsWith("/api/productos/"));
+        if (lectura) limite = LECTURAS;
+        var publica = limite != null;
         // Intento de clave: iniciar sesión o entrar con token a una ruta privada. En las públicas no cuenta: ahí un token
         // malo se ignora (nunca da 401), así que no sirven para probar nada.
         var conClave = !publica
@@ -83,8 +94,9 @@ public class LimitePeticiones extends OncePerRequestFilter {
             return;
         }
         if (limite != null) {
-            var cuenta = sumar(ruta + " " + ip, limite, ahora);
+            var cuenta = sumar((lectura ? "lectura" : ruta) + " " + ip, limite, ahora);
             if (cuenta.total() > limite.maximo()) {
+                if (cuenta.total() == limite.maximo() + 1) log.warn("ALERTA límite de peticiones alcanzado en {}", lectura ? "/api/productos" : ruta);
                 rechazar(req, res, cuenta.fin() - ahora);
                 return;
             }
@@ -101,6 +113,8 @@ public class LimitePeticiones extends OncePerRequestFilter {
         cadena.doFilter(req, res);
         if (res.getStatus() != HttpServletResponse.SC_UNAUTHORIZED) {
             cuentas.computeIfPresent(claveFallos, (k, c) -> c.total() <= 1 ? null : new Cuenta(c.fin(), c.total() - 1));
+        } else if (cuentas.get(claveFallos) instanceof Cuenta c && c.total() == FALLOS_CLAVE.maximo()) {
+            log.warn("ALERTA acceso del equipo bloqueado 15 minutos para una dirección: {} fallos", c.total()); // sin la IP
         }
     }
 

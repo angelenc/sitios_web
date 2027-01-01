@@ -4,9 +4,9 @@ import { CatalogoService } from '../../../services/catalogo.service';
 import { reducirMovimiento } from '../../../utils/movimiento';
 
 /** Elegidas a mano: colores bien distintos entre una y la siguiente, y solo recortes sin el cuello del maniquí (todas las Oxford lo muestran). */
-const SLUGS = ['polo-trimen', 'polo-versa', 'polo-just', 'polo-mariner', 'polo-payis', 'polo-clintec', 'polo-subem', 'polo-stuk'];
-/** Estas dos fotos traen más margen abajo que las demás: se bajan para que todas queden igual de cerca del nombre. */
-const BAJAR: Record<string, string> = { 'polo-payis': '0 3.1%', 'polo-stuk': '0 4.2%' };
+const SLUGS = ['polo-trimen', 'chaleco-seguridad-lima', 'polo-versa', 'chamarra-paris', 'polo-just', 'polo-payis', 'chaleco-minet', 'polo-clintec'];
+/** Su foto trae más margen abajo que las demás: se baja para que todas queden igual de cerca del nombre. */
+const BAJAR: Record<string, string> = { 'polo-payis': '0 3.1%' };
 const PERIODO = 3000;
 
 /**
@@ -39,7 +39,7 @@ const PERIODO = 3000;
       </div>
       <figcaption>
         <strong>{{ actual().nombre }}</strong>
-        <span>{{ actual().material }}</span>
+        <span>{{ actual().material === 'Tela por confirmar' ? actual().categoria : actual().material }}</span>
       </figcaption>
     </figure>
   `,

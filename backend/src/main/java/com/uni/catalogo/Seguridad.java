@@ -54,7 +54,7 @@ public class Seguridad {
     CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origenes}") List<String> origenes) {
         var cors = new CorsConfiguration();
         cors.setAllowedOriginPatterns(origenes);
-        cors.setAllowedMethods(List.of("GET", "POST"));
+        cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         var fuente = new UrlBasedCorsConfigurationSource();
         fuente.registerCorsConfiguration("/api/**", cors);

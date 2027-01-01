@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRen
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { CatalogoService } from '../../services/catalogo.service';
-import { ImantarDirective } from '../../directives/imantar.directive';
 import { CarruselPrendasComponent } from './carrusel-prendas/carrusel-prendas.component';
 import { FondoHilosComponent } from './fondo-hilos/fondo-hilos.component';
 import { FranjaDatosComponent } from './franja-datos/franja-datos.component';
@@ -22,7 +21,7 @@ const RADIO_LUZ = 520;
  */
 @Component({
   selector: 'app-bienvenida',
-  imports: [NgTemplateOutlet, ImantarDirective, CarruselPrendasComponent, FondoHilosComponent, FranjaDatosComponent, SignoEstrellaComponent, TituloLuzComponent, VentanaCategoriaComponent],
+  imports: [NgTemplateOutlet, CarruselPrendasComponent, FondoHilosComponent, FranjaDatosComponent, SignoEstrellaComponent, TituloLuzComponent, VentanaCategoriaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'dialog',

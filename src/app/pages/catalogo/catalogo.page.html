@@ -1,11 +1,11 @@
 <section class="hero">
   <div class="hero-texto">
-    <p class="kicker reveal" style="--i: 0">Catálogo Uni + 2027 · Playeras polo</p>
+    <p class="kicker reveal" style="--i: 0">Catálogo Uni + 2027 · Uniformes, Gorras y más</p>
     <h1 class="titular">
       <app-escribir [texto]="titular" [velocidad]="42" [retraso]="350" />
     </h1>
     <p class="lead reveal" style="--i: 2">
-      Elige modelo, prueba sus colores y cotiza. Tallas de la 28 a la XXXG en cada modelo.
+      Elige modelo, prueba sus colores y cotiza. En su primera compra, su bordado es gratis
     </p>
     <div class="acciones reveal" style="--i: 3">
       <a class="boton principal" routerLink="/" fragment="modelos">Ver los {{ modelos }} modelos</a>
@@ -19,26 +19,14 @@
 
   </div>
 
-  <div class="hero-escena">
-    <a class="destacado" [routerLink]="['/producto', destacado().slug]" [attr.aria-label]="'Ver ' + destacado().nombre">
-      <!-- Fuera del bucle: el sol no se recrea al rotar la prenda, así sus rayos no saltan -->
-      <app-sol />
-      <span class="parche" aria-hidden="true"><span class="parche-num">1</span><span>bordado</span><span>incluido</span></span>
-      @for (p of [destacado()]; track p.slug) {
-        @if (p.recorte; as recorte) {
-          <app-prenda-recortada [src]="recorte" [class.oculto]="ocultando()" />
-          <app-tercio-inferior [titulo]="p.nombre" [detalle]="p.material" [dato]="p.colores.length + ' colores'" [class.oculto]="ocultando()" />
-        }
-      }
-    </a>
-  </div>
+  <app-caja-polos class="hero-escena" />
 </section>
 
 <section class="banda" aria-label="Cifras del catálogo">
   <div class="cifras">
     <div class="cifra">
       <app-contador class="neon" [valor]="modelos" />
-      <p>modelos de polo</p>
+      <p>modelos en el catálogo</p>
     </div>
     <div class="cifra">
       <app-contador class="neon" [valor]="tallas" />
@@ -127,7 +115,18 @@
   </div>
 </div>
 
-<section class="resultados" id="modelos" aria-live="polite" [class.cargado]="cargado()" [class.quieta]="ventana()">
+<app-carteles />
+
+<section #lista class="resultados" id="modelos" aria-live="polite" [class.cargado]="cargado()" [class.quieta]="ventana()">
+  <!-- Camisas asomadas por las orillas de la página (solo adorno) -->
+  @for (o of orillas; track o.lado) {
+    <div class="orilla {{ o.lado }}" aria-hidden="true">
+      @for (clave of o.claves; track $index) {
+        <span appAlVer><img [src]="'/polos-recorte/' + clave + '.webp'" alt="" loading="lazy" decoding="async" /></span>
+      }
+    </div>
+  }
+
   <div class="cabecera-resultados">
     <p class="etiqueta-seccion">03 — Modelos</p>
     <p class="conteo">
@@ -138,40 +137,46 @@
   <div class="barra">
     <label class="buscador">
       <span class="visualmente-oculto">Buscar prendas</span>
+      <svg class="lupa" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
       <input
         type="search"
-        placeholder="Busca: camisa polo, lino, gabardina…"
+        placeholder="Busca: chamarra, overol, camisa polo…"
         autocomplete="off"
         [value]="texto()"
         (input)="texto.set(valor($event))"
       />
     </label>
 
-    <div class="filtros" role="group" aria-label="Filtrar por categoría">
-      @for (c of categorias; track c) {
+    <div #filtros class="filtros" role="group" aria-label="Filtrar por categoría">
+      @for (c of categorias; track c.nombre) {
         <button
           type="button"
           class="chip"
-          [class.activo]="categoria() === c"
-          [attr.aria-pressed]="categoria() === c"
-          (click)="categoria.set(c)"
+          [class.activo]="categoria() === c.nombre"
+          [attr.aria-pressed]="categoria() === c.nombre"
+          (click)="elegirCategoria(c.nombre, lista)"
         >
-          {{ c }}
+          {{ c.nombre }}<span class="total" aria-hidden="true">{{ c.total }}</span>
         </button>
       }
     </div>
   </div>
 
   @if (resultados().length > 0) {
-    @for (g of grupos(); track g.clave) {
+    @for (g of grupos(); track g.clave; let n = $index) {
     <div class="grupo-genero" [attr.aria-labelledby]="'grupo-' + g.clave">
+      <!-- Sin margen a los lados (celular y tableta) se asoman aquí, sobre el título de cada sección -->
+      <div class="asoman" aria-hidden="true">
+        <span class="izquierda" appAlVer><img [src]="'/polos-recorte/' + asomadas[2 * n] + '.webp'" alt="" loading="lazy" decoding="async" /></span>
+        <span class="derecha" appAlVer><img [src]="'/polos-recorte/' + asomadas[2 * n + 1] + '.webp'" alt="" loading="lazy" decoding="async" /></span>
+      </div>
       <header class="grupo-cabecera">
         <h2 [id]="'grupo-' + g.clave">{{ g.titulo }}</h2>
         <span class="conteo">{{ g.prendas.length }} {{ g.prendas.length === 1 ? 'modelo' : 'modelos' }}</span>
       </header>
     <div class="rejilla">
       @for (p of g.prendas; track p.slug; let i = $index) {
-        <article class="tarjeta" [style.--i]="i" (pointerenter)="precargar(p)" (focusin)="precargar(p)">
+        <article class="tarjeta" [style.--i]="i">
           <a
             class="vista"
             appLuzEstudio
@@ -181,7 +186,7 @@
             (pointerdown)="transicion.set(p.slug)"
             (keydown.enter)="transicion.set(p.slug)"
           >
-            <span class="nicho" aria-hidden="true"><app-escenario /></span>
+            <span class="nicho" aria-hidden="true"><app-escenario [forma]="p.categoria === 'Gorras' ? 'bloques' : 'cilindros'" /></span>
             <span class="shirt-float">
               @if (p.recorte; as recorte) {
                 <app-prenda-recortada
@@ -191,7 +196,7 @@
                   [perezoso]="true"
                   [color]="colorActivo(p.slug)?.hex ?? null"
                   [capas]="p.capas ?? []"
-                  [variantes]="precargadas().get(p.slug) ?? sinVariantes"
+                  [variantes]="hexes.get(p.slug)!"
                   [style.view-transition-name]="transicion() === p.slug ? 'prenda-' + p.slug : null"
                 />
               } @else {
@@ -204,6 +209,9 @@
                 />
               }
             </span>
+            @if (p.categoria !== 'Gorras') {
+              <app-escenario class="aro-frente" [frente]="true" />
+            }
             @if (p.etiqueta) {
               <span class="etiqueta">{{ p.etiqueta }}</span>
             }
@@ -215,7 +223,9 @@
             <p class="ficha">N.º {{ (i + 1).toString().padStart(2, '0') }} · {{ p.categoria === 'Polos' ? 'Playera polo' : p.categoria }}</p>
             <h3>{{ p.nombre }}</h3>
             <p class="material">{{ p.material }}</p>
-            <app-guia-tallas [tallas]="p.tallas" />
+            @if (p.tallas.length) {
+              <app-guia-tallas [tallas]="p.tallas" />
+            }
 
             <div class="colores" role="group" [attr.aria-label]="'Colores de ' + p.nombre">
               @if (p.recorte) {
@@ -257,13 +267,33 @@
     }
   } @else {
     <div class="vacio">
-      <p>No encontramos prendas para “{{ texto() }}”.</p>
+      <p>No encontramos prendas para “{{ texto() }}”{{ categoria() === 'Todas' ? '' : ' en ' + categoria() }}.</p>
+      @if (categoria() !== 'Todas') {
+        <button type="button" class="boton principal" (click)="categoria.set('Todas')">Buscar en todo el catálogo</button>
+      }
       <button type="button" class="boton secundario" (click)="limpiar()">Limpiar búsqueda</button>
     </div>
   }
 </section>
 
 <app-preguntas />
+
+<section id="anatomia" class="anatomia" aria-labelledby="anatomia-titulo">
+  <div class="portadilla">
+    <div>
+      <p class="etiqueta-seccion">05 — Anatomía</p>
+      <p class="portadilla-titulo">Por dentro, <span class="neon">puntada a puntada</span>.</p>
+    </div>
+    <p class="portadilla-texto">Baja despacio: la prenda se gira, se desarma y se borda frente a ti.</p>
+  </div>
+  @defer (on idle) {
+    <app-anatomia />
+  } @placeholder {
+    <div class="anatomia-espera">
+      <h2 id="anatomia-titulo" class="visualmente-oculto">Anatomía de una camisa</h2>
+    </div>
+  }
+</section>
 
 <!-- no se crea ni se descarga hasta el primer clic en un paso -->
 @if (ventana(); as v) {

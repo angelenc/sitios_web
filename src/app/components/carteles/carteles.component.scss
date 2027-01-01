@@ -1,0 +1,310 @@
+.carteles {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(2.5rem, 5vw, 4.5rem) 0;
+  background: var(--tinta); /* sigue el fondo de la cinta de materiales */
+  color: var(--papel);
+}
+/* ---------- Hilo de oro ---------- */
+.oro {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+.trazo {
+  stroke: #c9973a;
+  stroke-width: 1.5;
+  opacity: 0.32;
+}
+/* La luz es un tramo del mismo hilo que lo recorre. Tres grosores en vez de un desenfoque, que habría que rehacer en cada cuadro */
+.luz {
+  --largo: 0.2;
+  --fin: -1.05; /* largo − 1.25, escrito: este atributo no acepta calc() sin unidades */
+  stroke: #e2ab43;
+  stroke-width: 16;
+  stroke-dasharray: var(--largo) 2;
+  stroke-dashoffset: var(--largo);
+  opacity: 0.13;
+}
+.brillo {
+  --largo: 0.15;
+  --fin: -1.1;
+  stroke: #f3c763;
+  stroke-width: 6;
+  opacity: 0.4;
+}
+.nucleo {
+  --largo: 0.1;
+  --fin: -1.15;
+  stroke: #fff3c9;
+  stroke-width: 2.2;
+  opacity: 1;
+}
+
+header,
+ul {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-inline: clamp(1.25rem, 5vw, 4rem);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-bottom: 2rem;
+
+  a {
+    padding-block: 0.6rem;
+    font-size: var(--t-s);
+    font-weight: 600;
+    color: var(--cielo);
+    text-underline-offset: 4px;
+  }
+}
+h2 {
+  font-size: var(--t-xl);
+}
+ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.75rem, 1.4vw, 1.25rem);
+  list-style: none;
+}
+/* Todas las medidas de dentro van en cqw: el cartel crece y se encoge entero, como una lámina */
+li {
+  container-type: inline-size;
+}
+.cartel {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: var(--grotesca);
+  text-align: center;
+  text-decoration: none;
+  color: var(--texto);
+  background: var(--fondo);
+
+  &:focus-visible {
+    outline: 3px solid var(--papel);
+    outline-offset: 4px;
+  }
+}
+.piedra {
+  --fondo: #857e74;
+  --texto: #fff;
+  --suave: #fff;
+  --marca: var(--pavo-profundo);
+  --marca-texto: #fff;
+  --letra: #f3efe8;
+}
+.cielo {
+  --fondo: #35c3e8;
+  --texto: var(--tinta-cielo);
+  --suave: var(--tinta-cielo);
+  --marca: #fff;
+  --marca-texto: var(--tinta-cielo);
+  --letra: var(--pavo-profundo);
+}
+.pavo {
+  --fondo: var(--pavo-profundo);
+  --texto: #fff;
+  --suave: #fff;
+  --marca: #35c3e8;
+  --marca-texto: var(--tinta-cielo);
+  --letra: #fff;
+}
+.noche {
+  --fondo: #3a2a1f;
+  --texto: #fff;
+  --suave: #35c3e8;
+  --marca: #35c3e8;
+  --marca-texto: var(--tinta-cielo);
+  --letra: #26190f;
+}
+
+.titulo {
+  position: absolute;
+  inset: 8cqw 6cqw auto;
+  z-index: 3;
+  font-size: 10.5cqw;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--suave);
+
+  b {
+    display: block;
+    font-weight: 800;
+    color: var(--texto);
+  }
+}
+.dato {
+  position: absolute;
+  top: 34cqw;
+  left: 50%;
+  z-index: 3;
+  padding: 1.2cqw 3.6cqw;
+  background: var(--marca);
+  font-size: max(6.2cqw, 0.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--marca-texto);
+  transform: translateX(-50%);
+}
+.letras {
+  transition: transform 0.45s var(--ease-salida);
+  position: absolute;
+  inset: 54cqw 0 auto;
+  z-index: 0;
+  display: grid;
+  gap: 1cqw;
+  font-size: 33cqw;
+  font-weight: 800;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  color: var(--letra);
+
+  > span {
+    display: flex;
+    justify-content: center;
+  }
+  i {
+    font-style: normal;
+  }
+}
+.piedra .letras,
+.noche .letras {
+  font-size: 29cqw; /* seis letras */
+}
+.pavo .letras span:nth-child(2) {
+  color: #35c3e8;
+}
+/* Las letras se reparten a los lados y la prenda las corta al centro */
+.partido .letras {
+  gap: 14cqw;
+  padding-inline: 3cqw;
+  font-size: 42cqw;
+  letter-spacing: 0;
+
+  > span {
+    justify-content: space-between;
+  }
+}
+img {
+  position: absolute;
+  top: 40cqw;
+  left: 4cqw;
+  z-index: 1;
+  width: 92cqw;
+  max-width: none;
+  height: auto;
+  filter: drop-shadow(0 4cqw 4cqw rgb(0 0 0 / 0.35));
+  transition: transform 0.45s var(--ease-salida);
+}
+.pie {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: grid;
+  gap: 0.6cqw;
+  padding: 3cqw 4cqw 6cqw;
+  font-size: max(5.6cqw, 0.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+
+  b {
+    font-size: 1.25em;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+}
+.noche .pie {
+  bottom: 6cqw;
+  padding-block: 3cqw;
+  background: var(--marca);
+  color: var(--marca-texto);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cartel:hover img {
+    transform: translateY(-2.5cqw) scale(1.04);
+  }
+  .cartel:hover .letras {
+    transform: scale(1.16);
+  }
+}
+
+/* En pantallas chicas es una tira que se desliza; el siguiente cartel asoma para que se note */
+@media (max-width: 1023.98px) {
+  ul {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(13.5rem, 62vw, 17rem);
+    overflow-x: auto;
+    padding-block: 0.5rem;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: clamp(1.25rem, 5vw, 4rem);
+    scrollbar-width: none;
+  }
+  li {
+    scroll-snap-align: start;
+  }
+}
+
+/* Al bajar, las letras se deslizan detrás de la prenda (donde el navegador lo permite) */
+@media (prefers-reduced-motion: no-preference) {
+  .luz {
+    animation: recorrer 9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite paused;
+  }
+  .a-la-vista .luz {
+    animation-play-state: running;
+  }
+  @supports (animation-timeline: view()) {
+    .letras > span {
+      animation: deslizar linear both;
+      animation-timeline: view(block);
+    }
+    .letras > span:nth-child(even) {
+      animation-direction: reverse;
+    }
+    .partido .letras > span {
+      animation-name: asentar;
+    }
+  }
+}
+/* Las tres capas llevan la punta en el mismo sitio; al final hay una pausa antes de volver a pasar */
+@keyframes recorrer {
+  from {
+    stroke-dashoffset: var(--largo);
+  }
+  85%,
+  to {
+    stroke-dashoffset: var(--fin);
+  }
+}
+@keyframes deslizar {
+  from {
+    transform: translateX(-7cqw);
+  }
+  to {
+    transform: translateX(7cqw);
+  }
+}
+@keyframes asentar {
+  from {
+    transform: translateY(5cqw);
+  }
+  to {
+    transform: translateY(-5cqw);
+  }
+}

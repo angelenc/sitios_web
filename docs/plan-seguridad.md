@@ -33,6 +33,8 @@ Base: lectura del código (frontend Angular `src/`, backend Spring Boot `backend
 
 ## Fase 3 — operación continua
 
+**Estado (2026-12-30):** hechos registros sin datos personales, cifrado v2 con cambio de clave (falta migrar la base real), borrado de datos de un cliente, repositorio git sin secretos y avisos `ALERTA` en el registro. Pendiente del hosting: enviar esos avisos a un correo. Pendiente en Neon: ensayar una restauración.
+
 - **Logs:** no registrar correos ni direcciones; revisar `CotizacionCorreoService.java:72,93` (la excepción de correo puede llevar la dirección).
 - **Cifrado:** el IV determinista deja ver qué filas tienen datos iguales (límite documentado en `Cifrador.java:19`); aceptable para buscar por correo. Para poder rotar la clave, usar el prefijo de versión (`v1:` → `v2:`) y re-cifrar al arrancar.
 - **Respaldos** de la base (Neon tiene ramas y restauración por tiempo) y prueba de restauración.

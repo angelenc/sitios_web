@@ -1,0 +1,242 @@
+<nav class="indice" aria-label="Capítulos de la anatomía" (pointermove)="rondar($event.clientY)" (pointerleave)="rondar(null)">
+  @for (f of figuras; track f; let i = $index) {
+    <button
+      type="button"
+      [attr.aria-label]="(i + 1).toString().padStart(2, '0') + ' ' + f"
+      [attr.aria-current]="capitulo() === i ? 'step' : null"
+      (click)="irA(i)"
+      (focus)="rondarFoco($event)"
+      (blur)="rondar(null)"
+    >
+      <span class="rayita"></span>
+    </button>
+  }
+  <span class="indice-nombre" aria-hidden="true"></span>
+</nav>
+
+<div class="rejilla-anatomia">
+  <div
+    class="relato"
+    (pointermove)="mover($event)"
+    (pointerout)="salir($event)"
+    (focusin)="enfocar($event)"
+    (focusout)="desenfocar($event)"
+    (click)="pulsar($event)"
+  >
+    <article class="capitulo alto prenda">
+      <div class="fijo">
+        <header>
+          <p class="tema">La prenda</p>
+          <h2 id="anatomia-titulo">Anatomía de una camisa</h2>
+        </header>
+        <p class="entrada">Parece una sola pieza. Son varias, cosidas una a una.</p>
+        <p>Es una camisa de manga corta y cuello redondo, en sarga de algodón negra; un diseño ilustrativo. Baja despacio y dale la vuelta: frente, mangas y reverso.</p>
+      </div>
+    </article>
+
+    <article class="capitulo alto piezas">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.1 — La confección</p>
+          <h3>Anatomía de las piezas</h3>
+        </header>
+        <p class="entrada">Un solo color y una sola tela. Lo que la hace prenda es el corte.</p>
+        <dl>
+          <div><dt><button type="button" class="parte" data-parte="cuello">Cuello</button></dt><dd>Redondo y acanalado, cosido al escote.</dd></div>
+          <div><dt><button type="button" class="parte" data-parte="frente">Frente</button></dt><dd>Una sola pieza, de los hombros al <span class="junto">dobladillo.<button
+            type="button"
+            class="nota"
+            data-nota="nota-dobladillo"
+            popovertarget="nota-dobladillo"
+            aria-label="Nota 1"
+            aria-describedby="nota-dobladillo"
+          >1</button></span></dd></div>
+          <div><dt><button type="button" class="parte" data-parte="mangas">Mangas</button></dt><dd>Cortas. Nacen en la sisa, la curva del hombro.</dd></div>
+          <div><dt><button type="button" class="parte" data-parte="espalda">Espalda</button></dt><dd>La otra mitad del cuerpo, unida por los costados.</dd></div>
+          <div><dt><button type="button" class="parte" data-parte="cinta">Cinta interior</button></dt><dd>Tapa la costura de la nuca y evita que roce.</dd></div>
+        </dl>
+        <span class="globo" id="nota-dobladillo" role="tooltip" popover>El dobladillo es la orilla doblada y cosida. Evita que la tela se deshile.</span>
+      </div>
+    </article>
+
+    <article class="capitulo">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.2 — El cuello</p>
+          <h3>Anatomía del cuello</h3>
+        </header>
+        <p class="entrada">Es lo primero que se ve y lo que más se estira.</p>
+        <p>
+          El <button type="button" class="parte" data-parte="cuello">cuello</button> es acanalado: tiene canales que ceden al meter la cabeza y luego recuperan su <span class="junto">forma.<button
+            type="button"
+            class="nota"
+            data-nota="nota-canale"
+            popovertarget="nota-canale"
+            aria-label="Nota 2"
+            aria-describedby="nota-canale"
+          >2</button></span>
+        </p>
+        <p>
+          Por dentro va la <button type="button" class="parte" data-parte="cinta">cinta interior</button>, en celeste. Cubre la costura de la nuca.
+        </p>
+        <span class="globo" id="nota-canale" role="tooltip" popover>A este punto con canales se le llama canalé.</span>
+      </div>
+    </article>
+
+    <article class="capitulo alto tejido">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.3 — El tejido</p>
+          <h3>Anatomía de la tela</h3>
+        </header>
+        <p class="entrada">De lejos es negra. De cerca, son dos hilos.</p>
+        <p>
+          En la sarga, la <button type="button" class="parte" data-parte="urdimbre">urdimbre</button> negra pasa sobre tres hilos de <span class="junto"><button type="button" class="parte" data-parte="trama">trama</button></span> y bajo uno, y el cruce se corre un hilo en cada fila: de ahí la diagonal.
+        </p>
+        <p>
+          Aquí la trama es <span class="junto">gris.<button
+            type="button"
+            class="nota"
+            data-nota="nota-sarga"
+            popovertarget="nota-sarga"
+            aria-label="Nota 3"
+            aria-describedby="nota-sarga"
+          >3</button></span> Por eso el negro tiene algo de luz.
+        </p>
+        <span class="globo" id="nota-sarga" role="tooltip" popover>Es el mismo cruce de la mezclilla y la gabardina.</span>
+      </div>
+    </article>
+
+    <article class="capitulo">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.4 — Las telas</p>
+          <h3>Anatomía de cuatro telas</h3>
+        </header>
+        <p class="entrada">Un mismo cuerpo, cuatro maneras de tejerlo.</p>
+        <dl>
+          @for (t of telas; track t.nombre; let i = $index) {
+            <div>
+              <dt><button type="button" class="parte" [class.encendida]="tela() === i" [attr.aria-pressed]="tela() === i" (click)="elegirTela(i)">{{ t.nombre }}</button></dt>
+              <dd>{{ t.texto }}</dd>
+            </div>
+          }
+        </dl>
+        <p>Elige una y mírala de cerca. <a class="mas" routerLink="/" fragment="materiales">Ver materiales</a></p>
+      </div>
+    </article>
+
+    <article class="capitulo alto costura">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.5 — El bordado</p>
+          <h3>Anatomía del bordado</h3>
+        </header>
+        <p class="entrada">El logo no se imprime: se cose.</p>
+        <p>
+          Cada <button type="button" class="parte" data-parte="puntadas">puntada</button> es un tramo corto de hilo que entra y sale de la <span class="junto"><button type="button" class="parte" data-parte="base">tela</button>,</span> una al lado de la otra, hasta llenar la figura.
+        </p>
+        <p>El brillo cambia porque el hilo refleja la luz según hacia dónde corre. Al bajar, la aguja cose el nuestro. También puedes hacerlo tú: mantén pulsado el botón de la figura.</p>
+        <p><strong>Cada prenda incluye un bordado.</strong></p>
+      </div>
+    </article>
+
+    <article class="capitulo">
+      <div class="fijo">
+        <header>
+          <p class="tema">05.6 — La prenda terminada</p>
+          <h3>Lista para usarse</h3>
+        </header>
+        <p class="entrada">Todo vuelve a su lugar, y tu logo ya va en el pecho.</p>
+        <p>Casi nada de lo que viste queda a la vista: la cinta, las costuras, el cruce de los hilos.</p>
+        <div class="acciones">
+          <a class="boton principal" routerLink="/" fragment="modelos">Ver todos los modelos</a>
+        </div>
+        <p class="aclaracion">Diseño ilustrativo. Los modelos que sí vendemos están en el catálogo.</p>
+      </div>
+    </article>
+  </div>
+
+  <div class="figura" [class.lista]="listo()">
+    <div class="rotulo-fila">
+      <p class="figura-rotulo">{{ capitulo() === 0 ? 'Prenda Color Negro' : 'FIG. ' + (capitulo() + 1).toString().padStart(3, '0') + ' · ' + figuras[capitulo()] }}</p>
+      @if (capitulo() === 0 && listo()) {
+        <p class="figura-vista">{{ nombresVista[vista()] }}</p>
+      }
+    </div>
+    <div
+      class="marco"
+      role="group"
+      [attr.tabindex]="listo() ? 0 : null"
+      [attr.aria-label]="listo() ? 'Figura de la camisa. Flechas para girar, + y - para acercar, 0 para restablecer.' : 'Figura de la camisa'"
+      (keydown)="teclaMarco($event)"
+      (pointerdown)="agarrar($event)"
+      (pointermove)="arrastrar($event)"
+      (pointerup)="soltar($event)"
+      (pointercancel)="soltar($event)"
+      (pointerleave)="dejarDeTocar()"
+    >
+      <img class="foto-camisa" src="/anatomia/camisa.webp" alt="Ilustración de una camisa negra de manga corta y cuello redondo, vista de frente" />
+      <canvas aria-hidden="true"></canvas>
+
+      <div class="rotulos" aria-hidden="true">
+        <svg>
+          @for (e of etiquetas; track $index) {
+            <g class="guia"><line /><circle r="4" /></g>
+          }
+        </svg>
+        @for (e of etiquetas; track $index) {
+          <span class="nombre-pieza">{{ e.texto }}</span>
+        }
+      </div>
+
+      @if (listo() && !usado() && capitulo() === 0) {
+        <p class="pista" aria-hidden="true">Arrastra para girar</p>
+      }
+      @if (listo() && !tocada() && (capitulo() === 3 || capitulo() === 4)) {
+        <p class="pista" aria-hidden="true">Pasa la mano por la tela</p>
+      }
+
+      <div class="pastilla" [hidden]="!listo()">
+        @if (capitulo() === 0) {
+          <div class="segmentos vistas" role="group" aria-label="Vista">
+            @for (v of botonesVista; track v.i) {
+              <button type="button" [attr.aria-label]="v.largo" [attr.aria-pressed]="vista() === v.i" (click)="verVista(v.i)">{{ v.corto }}</button>
+            }
+          </div>
+        }
+        @if (figuras[capitulo()] === 'Cuatro telas') {
+          <div class="segmentos" role="group" aria-label="Tela">
+            @for (t of telas; track t.nombre; let i = $index) {
+              <button type="button" [attr.aria-pressed]="tela() === i" (click)="elegirTela(i)">{{ t.nombre }}</button>
+            }
+          </div>
+        }
+        @if (figuras[capitulo()] === 'El bordado') {
+          <button
+            type="button"
+            class="bordar"
+            [class.activo]="sosteniendo()"
+            (pointerdown)="bordarConPuntero($event)"
+            (pointerup)="dejarDeBordar()"
+            (pointercancel)="dejarDeBordar()"
+            (lostpointercapture)="dejarDeBordar()"
+            (keydown)="bordarConTecla($event)"
+            (keyup)="dejarDeBordar()"
+            (blur)="dejarDeBordar()"
+            (click)="clicBordar($event)"
+            (contextmenu)="$event.preventDefault()"
+          >
+            Mantén para bordar
+          </button>
+          <output [attr.aria-live]="sosteniendo() ? 'off' : 'polite'">{{ porcentaje() >= 100 ? 'Bordado terminado' : porcentaje() + ' % bordado' }}</output>
+        }
+        <div class="vista">
+          <button type="button" aria-label="Acercar" (click)="acercarVista(1.25)">+</button>
+          <button type="button" aria-label="Alejar" (click)="acercarVista(0.8)">−</button>
+          <button type="button" aria-label="Restablecer la vista" (click)="restablecer()">↺</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

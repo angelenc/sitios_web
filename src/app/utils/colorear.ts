@@ -10,8 +10,8 @@ import { conservarEnP3, usaP3 } from './p3';
  * variante. En una capa pintada NO se mezcla nada de la foto: el píxel se reemplaza por color × luz, donde la
  * luz sale solo de la luminancia de la foto. Así no queda rastro del tono original ni del color anterior.
  *
- * La luz depende solo de la foto: se calcula una vez por camisa y cada color es una sola pasada barata,
- * así se pueden precargar todas las variantes sin bloquear la página.
+ * La luz depende solo de la foto: se calcula una vez por camisa y cada color es una sola pasada barata. En la página
+ * casi nunca corre: scripts/generar_variantes.mjs deja pintadas todas las variantes y esto queda de respaldo.
  */
 
 /** Radio (px del recorte) de la luz local: escala de los pliegues. */
@@ -367,22 +367,6 @@ export function colorearPrenda(src: string, hex: string, capas: readonly CapaPre
     variantes.set(clave, url);
   }
   return url;
-}
-
-/** Calcula en segundo plano todas las variantes de una prenda, una a una, sin competir con la interacción. */
-export function precargarVariantes(src: string, hexes: readonly string[], capas: readonly CapaPrenda[]): void {
-  let i = 0;
-  const siguiente = () => {
-    if (i >= hexes.length) return;
-    colorearPrenda(src, hexes[i++], capas).finally(() => enReposo(siguiente));
-  };
-  // Se espera a que termine la transición de página: medir la luz bloquea el hilo principal y la entrecortaría
-  setTimeout(() => enReposo(siguiente), 700);
-}
-
-function enReposo(fn: () => void): void {
-  if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 400 });
-  else setTimeout(fn, 60);
 }
 
 /** Foto, zonas y luz de un recorte (compartido con la verificación de manchas). */

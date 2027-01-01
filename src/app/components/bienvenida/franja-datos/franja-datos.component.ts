@@ -41,7 +41,7 @@ export class FranjaDatosComponent {
   readonly abrir = output<{ categoria: Apartado; boton: HTMLButtonElement }>();
   protected readonly trazos = TRAZOS;
   protected readonly datos = computed(() => [
-    { categoria: 'modelos' as const, titulo: `${this.modelos()} modelos`, nota: 'polos, camisas, gorras y cocina' },
+    { categoria: 'modelos' as const, titulo: `${this.modelos()} modelos`, nota: 'polos, chamarras, trabajo y más' },
     { categoria: 'telas' as const, titulo: 'Piqué y dry fit', nota: 'tela y colores a tu gusto' },
     { categoria: 'tallas' as const, titulo: 'Tallas 28 a 48', nota: 'hombre; XCH a XXXG en mujer' },
     { categoria: 'bordado' as const, titulo: 'Bordado incluido', nota: 'cotización directa a tu correo' },

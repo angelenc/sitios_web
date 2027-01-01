@@ -41,7 +41,7 @@
   margin: 0 0 0.2rem;
   font: 400 var(--t-l)/1.1 var(--serif);
 }
-.datos p {
+.datos p:not(.error) {
   margin: 0;
   font-size: var(--t-s);
   color: var(--tinta-2);
@@ -145,6 +145,12 @@
     justify-self: start;
   }
 }
+.talla-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
 .talla-item label {
   display: inline-flex;
   align-items: center;
@@ -156,6 +162,16 @@
   border-radius: 10px;
   background: #fbf8f2;
   font: 600 var(--t-s)/1 var(--sans);
+
+  &[aria-invalid='true'] {
+    border-color: #a33a1c;
+  }
+}
+@media (pointer: coarse) {
+  .talla-item select,
+  .quitar {
+    min-height: 44px;
+  }
 }
 
 /* Al quitar una prenda se va hacia la derecha y la lista cierra el hueco (donde el navegador lo permite) */
@@ -189,5 +205,75 @@
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+.enviar {
+  display: grid;
+  gap: 0.6rem;
+}
+.enviar .boton {
+  width: 100%;
+}
+
+.aviso {
+  border: 0;
+  border-radius: 24px;
+  padding: 0;
+  max-width: min(92vw, 480px);
+  background: #fbf8f2;
+  color: var(--tinta);
+  box-shadow: 0 40px 80px rgb(22 19 15 / 0.3);
+  animation: aparecer 0.28s var(--ease-salida);
+}
+.aviso::backdrop {
+  background: rgb(22 19 15 / 0.45);
+  backdrop-filter: blur(4px);
+}
+.aviso-cuerpo {
+  padding: 2rem;
+  display: grid;
+  gap: 1rem;
+}
+.aviso-cuerpo h2 {
+  font-size: var(--t-xl);
+  margin: 0;
+}
+.aviso-cuerpo p,
+.aviso-cuerpo ul {
+  margin: 0;
+}
+.aviso-cuerpo ul {
+  padding-left: 1.1rem;
+}
+.acciones {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+/* Ventana de éxito: velo ligero, para que el carrito se siga viendo detrás */
+.exito::backdrop {
+  background: rgb(22 19 15 / 0.32);
+  backdrop-filter: blur(1.5px);
+}
+.exito .aviso-cuerpo {
+  justify-items: center;
+  gap: 0.85rem;
+  padding: clamp(2rem, 5vw, 3rem);
+  text-align: center;
+}
+.exito app-palomita {
+  margin: 0;
+  color: #14875a;
+}
+.exito .boton {
+  margin-top: 0.6rem;
+  min-width: 11rem;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
   }
 }
